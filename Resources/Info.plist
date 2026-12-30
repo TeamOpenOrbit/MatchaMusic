@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ko</string>
+	<key>CFBundleExecutable</key>
+	<string>MatchaMusic</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.teamopenorbit.matchamusic</string>
+	<key>CFBundleName</key>
+	<string>MatchaMusic</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.0.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>음악 앱에서 재생 중인 곡과 위치를 읽고, 재생 버튼을 누르면 음악 앱을 조작합니다.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>테두리 빛을 박자에 맞추려고 음악 앱의 소리를 듣습니다. 소리는 저장하거나 보내지 않습니다.</string>
+</dict>
+</plist>

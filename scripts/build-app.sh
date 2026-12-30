@@ -1,0 +1,23 @@
+#!/bin/bash
+# Builds build/MatchaMusic.app for Apple Silicon and Intel.
+#   scripts/build-app.sh [version]
+# SIGN_IDENTITY names the signing certificate. Without it the app is signed ad hoc:
+# fine on this Mac, but macOS asks for the permissions again after every build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version=${1:-0.0.0}
+app=build/MatchaMusic.app
+archs=(--arch arm64 --arch x86_64)
+
+swift build -c release --product MatchaMusic "${archs[@]}"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$(swift build -c release "${archs[@]}" --show-bin-path)/MatchaMusic" "$app/Contents/MacOS/"
+cp Resources/Info.plist "$app/Contents/"
+cp -R Resources/*.lproj "$app/Contents/Resources/"
+plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
+codesign --force --options runtime --entitlements Resources/MatchaMusic.entitlements --sign "${SIGN_IDENTITY:--}" "$app"
+codesign --verify --strict "$app"
+echo "$app $version"

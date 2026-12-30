@@ -1,0 +1,2 @@
+NSAppleEventsUsageDescription = "MatchaMusic reads the current song and position from Music, and controls Music when you press a playback button.";
+NSAudioCaptureUsageDescription = "MatchaMusic listens to Music so the edge light can follow the beat. The sound is never saved or sent.";

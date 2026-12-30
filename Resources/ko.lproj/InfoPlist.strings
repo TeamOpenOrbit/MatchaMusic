@@ -1,0 +1,2 @@
+NSAppleEventsUsageDescription = "음악 앱에서 재생 중인 곡과 위치를 읽고, 재생 버튼을 누르면 음악 앱을 조작합니다.";
+NSAudioCaptureUsageDescription = "테두리 빛을 박자에 맞추려고 음악 앱의 소리를 듣습니다. 소리는 저장하거나 보내지 않습니다.";
