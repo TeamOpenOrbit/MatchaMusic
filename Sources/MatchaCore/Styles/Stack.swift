@@ -32,11 +32,7 @@ public struct Stack: LyricStyle {
 		song = Song(words, on: stage, gap: 1 / 3)
 		area = stage.area
 		size = max(stage.size, 1)
-		let lengths = words.map { max($0.end - $0.start, 0) }
-		let median = lengths.sorted().dropFirst(words.count / 2).first ?? 0
-		sizes = lengths.map { length in
-			median > 0 ? (length < 0.7 * median ? small : length < 2 * median ? normal : large) : normal
-		}
+		sizes = sungRatios(words).map { $0 < 0.7 ? small : $0 < 2 ? normal : large }
 		let width = Float(stage.area.width)
 		offsets = words.indices.map { i in
 			// every other word goes the other way, so that the column zigzags

@@ -167,6 +167,8 @@ final class LookPanel: NSPanel {
 
 	func refresh() {
 		for refresher in refreshers { refresher() }
+		// rows come and go
+		fitPage()
 	}
 
 	@objc private func screensChanged(_ notification: Notification) {
@@ -265,10 +267,16 @@ final class LookPanel: NSPanel {
 		sections.selectedSegment = LookSection.allCases.firstIndex(of: section)!
 		for (part, page) in pages { page.isHidden = part != section }
 		layoutSubtreeIfNeeded()
-		if let page = pages[section], let document = scroll.documentView {
-			document.frame = NSRect(x: 0, y: 0, width: LookPanel.size.width, height: page.fittingSize.height + 16)
+		if let document = scroll.documentView {
 			document.scroll(.zero)
 		}
+		fitPage()
+	}
+
+	private func fitPage() {
+		guard let page = pages[section], let document = scroll.documentView else { return }
+		let height = page.fittingSize.height + 16
+		if document.frame.height != height { document.setFrameSize(NSSize(width: LookPanel.size.width, height: height)) }
 		scrolled(nil)
 	}
 
@@ -351,7 +359,7 @@ final class LookPanel: NSPanel {
 		let adjusted = note("")
 		add(page, adjusted)
 		refreshers.append { [unowned self] in
-			let chosen = automatic.chosen(looks.look)
+			let chosen = kind.chosen(album, looks.look)
 			var lines: [String] = []
 			if chosen.adjusted.contains(.onBox) {
 				let shade = chosen.colors.onBox == .zero ? "검정" : "흰색"
@@ -363,6 +371,7 @@ final class LookPanel: NSPanel {
 			adjusted.isHidden = lines.isEmpty
 		}
 
+		let boxStart = page.arrangedSubviews.count
 		add(page, header("상자"))
 		add(page, toggle("상자", \.box) { [unowned self] in automatic.box != nil })
 		let shapeSize = NSSize(width: (Self.width - 4 * 6) / 5, height: 58)
@@ -394,6 +403,11 @@ final class LookPanel: NSPanel {
 			let uses = (looks.look.shape ?? .plain).usesRoundness
 			cut.isHidden = uses
 			for case let control as NSSlider in corner.subviews { control.isEnabled = uses }
+		}
+		// after the rows' own refreshers, which may show one of them
+		let boxRows = page.arrangedSubviews[boxStart...]
+		refreshers.append { [unowned self] in
+			for row in boxRows where row !== cut || !kind.hasBox { row.isHidden = !kind.hasBox }
 		}
 
 		add(page, header("아이콘"))

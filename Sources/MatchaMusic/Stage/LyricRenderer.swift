@@ -1,8 +1,8 @@
 import MatchaCore
 @preconcurrency import Metal  // its types are not marked Sendable before the macOS 26 SDK
 
-/// The one Metal pass that draws placed words, for the view and for pictures made off screen. It
-/// knows nothing about the style that placed them.
+/// The one Metal pass that draws what a style placed, for the view and for pictures made off screen.
+/// It knows nothing about the style.
 struct LyricRenderer: Sendable {
 	static let format = MTLPixelFormat.bgra8Unorm
 
@@ -38,9 +38,15 @@ struct LyricRenderer: Sendable {
 	/// The same layout as `Quad` in the shader.
 	private struct Quad {
 		var color: SIMD4<Float>
-		var view, origin, size, lens: SIMD2<Float>
-		var radius, row, bend, level: Float
-		var columns, rows, own: UInt32
+		var view, origin, size, lens, axis: SIMD2<Float>
+		// radius and level: the lens radius and the mip of a word; the radius of a shape and its halo
+		var radius, row, bend, level, margin, line: Float
+		var columns, rows, kind: UInt32
+	}
+
+	/// What the shader makes of a quad.
+	private enum Kind: UInt32 {
+		case tinted, own, star, ring, link
 	}
 
 	/// `target` is the whole view. The lens stands still on `lens`, in screen heights, and the whole
@@ -65,6 +71,38 @@ struct LyricRenderer: Sendable {
 					znear: 0, zfar: 1))
 		}
 
+		func put(_ quad: inout Quad, _ texture: MTLTexture? = nil) {
+			encoder.setVertexBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
+			encoder.setFragmentBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
+			encoder.setFragmentTexture(texture, index: 0)
+			encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Int(quad.columns * quad.rows) * 6)
+		}
+
+		/// A shape drawn from its formula, so it is sharp at any size.
+		func shape(_ kind: Kind, _ item: Placed, _ color: SIMD3<Float>, _ alpha: Float) {
+			var quad = Quad(
+				color: SIMD4(color * alpha, alpha), view: view, origin: item.center * view.y, size: .zero, lens: .zero,
+				axis: [1, 0], radius: item.height / 2 * view.y, row: 0, bend: 0, level: 0, margin: 0, line: 0.0016 * view.y,
+				columns: 1, rows: 1, kind: kind.rawValue)
+			if kind == .link {
+				let path = (item.end - item.center) * view.y
+				let length = (path * path).sum().squareRoot()
+				guard length > 0 else { return }
+				quad.axis = path / length
+				quad.line = item.height * view.y
+				let pad = quad.line / 2 + 1
+				quad.origin -= quad.axis * pad + SIMD2(-quad.axis.y, quad.axis.x) * pad
+				quad.size = [length + 2 * pad, 2 * pad]
+			} else {
+				// only the star of the sung word shines around itself
+				quad.level = item.current
+				let reach = quad.radius * (kind == .star ? 1 + 1.4 * item.current : 1) + quad.line + 1
+				quad.origin -= SIMD2(repeating: reach)
+				quad.size = SIMD2(repeating: 2 * reach)
+			}
+			put(&quad)
+		}
+
 		func draw(_ sprite: Sprite?, _ word: Placed, _ color: SIMD3<Float>, _ alpha: Float, own: Bool = false) {
 			guard let sprite, alpha > 0 else { return }
 			let height = word.height * view.y
@@ -74,22 +112,29 @@ struct LyricRenderer: Sendable {
 			if word.bend == 0, abs(height / sprite.density - 1) < 0.002 { origin = origin.rounded(.toNearestOrEven) }
 			let texels = word.blur * view.y * sprite.density / height
 			let cells: (UInt32, UInt32) = word.bend > 0 ? (48, 16) : (1, 1)
+			// a blur reaches past the picture
+			let margin = 2 * word.blur * view.y
 			var quad = Quad(
-				color: SIMD4(color * alpha, alpha), view: view, origin: origin, size: size, lens: lens * view.y,
+				color: SIMD4(color * alpha, alpha), view: view, origin: origin - SIMD2(repeating: margin),
+				size: size + SIMD2(repeating: 2 * margin), lens: lens * view.y, axis: [1, 0],
 				radius: 0.48 * view.y, row: word.center.y * view.y, bend: word.bend,
-				level: min(max(log2(max(texels, 1)), 0), Float(max(sprite.texture.mipmapLevelCount - 2, 0))),
-				columns: cells.0, rows: cells.1, own: own ? 1 : 0)
-			encoder.setVertexBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
-			encoder.setFragmentBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
-			encoder.setFragmentTexture(sprite.texture, index: 0)
-			encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Int(cells.0 * cells.1) * 6)
+				level: min(max(log2(max(texels, 1)), 0), Float(max(sprite.texture.mipmapLevelCount - 2, 0))), margin: margin,
+				line: 0, columns: cells.0, rows: cells.1, kind: (own ? Kind.own : .tinted).rawValue)
+			put(&quad, sprite.texture)
 		}
 
 		// oldest first: the sung word's shape covers what reaches into it, so no letters are lost on it
 		for word in placed {
+			// from the past colour to the one of the light around the sung word
+			let lit = colors.past + (colors.icon - colors.past) * word.current
+			let alpha = word.opacity * (colors.pastOpacity + (colors.currentOpacity - colors.pastOpacity) * word.current)
 			switch word.role {
 			case .backdrop: draw(sprites[word.id]?.icon, word, SIMD3(repeating: 0.85), word.opacity)
 			case .icon: draw(sprites[word.id]?.icon, word, colors.icon, word.opacity)
+			case .glow: draw(sprites[word.id]?.letters, word, colors.icon, alpha)
+			case .star: shape(.star, word, lit, alpha)
+			case .ring: shape(.ring, word, lit, alpha)
+			case .link: shape(.link, word, lit, alpha)
 			case .word: break
 			}
 			guard word.role == .word else { continue }
@@ -97,7 +142,6 @@ struct LyricRenderer: Sendable {
 			let plain = colors.past + (colors.current - colors.past) * word.current
 			// the letters follow their box, so dark ones are light again before the box has gone
 			let color = plain + (colors.onBox - plain) * (colors.box == nil ? 0 : word.box)
-			let alpha = word.opacity * (colors.pastOpacity + (colors.currentOpacity - colors.pastOpacity) * word.current)
 			draw(sprites[word.id]?.letters, word, color, alpha)
 			draw(sprites[word.id]?.emoji, word, .one, alpha, own: true)
 		}
@@ -112,9 +156,9 @@ struct LyricRenderer: Sendable {
 
 		struct Quad {
 			float4 color;
-			float2 view, origin, size, lens;
-			float radius, row, bend, level;
-			uint columns, rows, own;
+			float2 view, origin, size, lens, axis;
+			float radius, row, bend, level, margin, line;
+			uint columns, rows, kind;
 		};
 		struct Point {
 			float4 position [[position]];
@@ -125,7 +169,8 @@ struct LyricRenderer: Sendable {
 			const float2 corners[6] = {float2(0, 0), float2(1, 0), float2(0, 1), float2(0, 1), float2(1, 0), float2(1, 1)};
 			uint cell = i / 6;
 			float2 uv = (float2(cell % q.columns, cell / q.columns) + corners[i % 6]) / float2(q.columns, q.rows);
-			float2 p = q.origin + uv * q.size;
+			float2 local = uv * q.size;
+			float2 p = q.origin + q.axis * local.x + float2(-q.axis.y, q.axis.x) * local.y;
 			if (q.bend > 0) {
 				float2 d = p - q.lens;
 				float angle = clamp(d.y / q.radius, -1.3f, 1.3f);
@@ -134,6 +179,8 @@ struct LyricRenderer: Sendable {
 				float2 seen = float2(q.lens.x + d.x * cos(angle) / cos(row), p.y - 0.5 * d.y * side * side);
 				p = mix(p, seen, q.bend);
 			}
+			// the picture of a word sits inside its margin
+			if (q.margin > 0) uv = (local - q.margin) / (q.size - 2 * q.margin);
 			return {float4(p.x / q.view.x * 2 - 1, 1 - p.y / q.view.y * 2, 0, 1), uv};
 		}
 
@@ -149,7 +196,30 @@ struct LyricRenderer: Sendable {
 				+ g1.y * (g0.x * picture.sample(s, float2(a.x, b.y), metal::level(level)) + g1.x * picture.sample(s, b, metal::level(level)));
 		}
 
+		// coverage of a shape at `uv` of its quad, one pixel soft
+		static float shape(constant Quad &q, float2 uv) {
+			float2 p = (uv - 0.5) * q.size;
+			if (q.kind == 4) {
+				// a line with round ends
+				float half_ = q.line / 2, pad = half_ + 1;
+				float2 at = uv * q.size;
+				float d = length(float2(at.x - clamp(at.x, pad, q.size.x - pad), p.y)) - half_;
+				return saturate(0.5 - d);
+			}
+			if (q.kind == 3) return saturate(0.5 - (abs(length(p) - q.radius) - q.line / 2));
+			// four points with hollow sides: a diamond less a circle off each corner, and a round heart
+			float2 n = abs(p) / q.radius;
+			const float out_ = 1.1;
+			float side = length(float2(out_ - 1, out_)) - length(n - out_);
+			float d = max(side, (n.x + n.y - 1) * 0.7071);
+			d = min(d, length(n) - 0.2);
+			float star = saturate(0.5 - d * q.radius);
+			float halo = q.level * 0.42 * exp(-3.2 * dot(n, n)) * saturate(2.4 - length(n));
+			return saturate(star + halo * (1 - star));
+		}
+
 		fragment float4 paint(Point in [[stage_in]], constant Quad &q [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
+			if (q.kind >= 2) return q.color * shape(q, in.uv);
 			// the bias keeps a word crisp that rests a little under its largest size
 			constexpr sampler sharp(filter::linear, mip_filter::linear, address::clamp_to_edge);
 			float4 texel = picture.sample(sharp, in.uv, bias(-0.5));
@@ -159,7 +229,7 @@ struct LyricRenderer: Sendable {
 				texel = mix(texel, soft, min(q.level, 1.0));
 			}
 			// an emoji keeps its colours and only fades
-			return q.own != 0 ? texel * q.color.a : q.color * texel.r;
+			return q.kind == 1 ? texel * q.color.a : q.color * texel.r;
 		}
 		"""
 }

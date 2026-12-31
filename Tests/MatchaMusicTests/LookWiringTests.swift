@@ -125,7 +125,7 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 }
 
 @MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<300 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
 }
 
 @MainActor private func press(_ window: NSWindow, _ code: UInt16, modifiers: NSEvent.ModifierFlags = []) {

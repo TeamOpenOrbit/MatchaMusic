@@ -171,8 +171,9 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	func look(_ time: Double) {
 		let now = shown.style.layout(at: time)
 		let ready = shown.prepare(now, at: time, wait: true)
-		#expect(now.allSatisfy { ready[$0.id] != nil })
-		#expect(ready.count <= 8)
+		#expect(now.allSatisfy { !$0.role.needsSprites || ready[$0.id] != nil })
+		// a constellation holds a whole sky of up to fourteen words
+		#expect(ready.count <= (kind == .constellation ? 18 : 8))
 		most = max(most, shown.textures.bytes)
 	}
 	for i in 0..<60 { look(Double(i) * 0.4 + 0.05) }
@@ -215,7 +216,9 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	while clock < end {
 		await frame(view, at: clock)
 		frames.append(clock)
-		for placed in view.drawn ?? [] where placed.opacity > 0 && seen[placed.id] == nil { seen[placed.id] = clock }
+		for placed in view.drawn ?? [] where placed.role == .word && placed.opacity > 0 && seen[placed.id] == nil {
+			seen[placed.id] = clock
+		}
 		if view.isAwake {
 			clock += 1.0 / 60
 		} else {
@@ -237,9 +240,11 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 		let error = clock - (list[id].start - lyricLead)
 		#expect(error >= -1e-9 && error <= 1.0 / 30, "word \(id) seen \(error) s after it was due")
 	}
-	// each word is about a quarter of a second of frames, each fade a third
-	#expect(frames.count < 110, "\(frames.count) frames in 30 s")
-	#expect(!frames.contains { $0 > 4.2 && $0 < 11.6 }, "awake through the break")
+	// each word is about a quarter of a second of frames, each fade a third; a star, its line and its
+	// ring take up to two thirds, and the link wakes a fifth of a second sooner for them
+	#expect(frames.count < (kind == .constellation ? 230 : 110), "\(frames.count) frames in 30 s")
+	let early = kind == .constellation ? 0.2 : 0
+	#expect(!frames.contains { $0 > 4.2 && $0 < 11.6 - early }, "awake through the break")
 	#expect(!shown.isAwake && shown.sleepsFor == nil, "nothing left to show")
 }
 
