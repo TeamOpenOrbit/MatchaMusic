@@ -89,6 +89,11 @@ enum WelcomeScreen: Equatable {
 		if settings { stage.showLook() } else { stage.open() }
 	}
 
+	/// Opening the app again: the stage, or this window while the person is not through it.
+	func reopen() {
+		if window == nil { openStage() } else { show() }
+	}
+
 	func show() {
 		if window == nil {
 			model.step = .hello

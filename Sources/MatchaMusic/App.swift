@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct MatchaMusicApp: App {
+	@NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 	@State private var music: MusicStatus
 	@State private var light: EdgeLight
 	@State private var welcome: Welcome
@@ -33,6 +34,7 @@ struct MatchaMusicApp: App {
 		// windows can only be made once the app is up
 		Task { @MainActor in
 			welcome.start()
+			AppDelegate.reopen = { welcome.reopen() }
 			updates?.start { light.looks.look.checksUpdates ?? true }
 			// for looking at the panel without clicking; it takes no keyboard
 			if isDemo, CommandLine.arguments.contains("--panel") { stage.showLook(activating: false) }
@@ -57,5 +59,16 @@ struct MatchaMusicApp: App {
 			Button("MatchaMusic 종료") { NSApplication.shared.terminate(nil) }
 				.keyboardShortcut("q")
 		}
+	}
+}
+
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+	/// What opening the app again does; set once there is something to open.
+	static var reopen: () -> Void = {}
+
+	// the menu bar icon may be behind the notch, and then this is the way in
+	func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+		Self.reopen()
+		return false
 	}
 }
