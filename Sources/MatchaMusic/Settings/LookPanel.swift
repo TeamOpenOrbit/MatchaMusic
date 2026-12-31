@@ -246,7 +246,7 @@ final class LookPanel: NSPanel {
 			system.confirmReset(window) { [weak self] in self?.resetAll() }
 		}
 		name(reset, "모두 처음으로")
-		refreshers.append { [unowned self] in reset.isEnabled = looks.look != Look() || system.opensAtLogin() }
+		refreshers.append { [unowned self] in reset.isEnabled = looks.look != Look() || system.opensAtLogin() || light?.mayListen == true }
 
 		for view in [sections, scroll, reset] {
 			view.translatesAutoresizingMaskIntoConstraints = false
@@ -294,6 +294,7 @@ final class LookPanel: NSPanel {
 
 	private func resetAll() {
 		if system.opensAtLogin() { try? system.setOpensAtLogin(false) }
+		light?.stopListening()
 		looks.change { $0 = Look() }
 		refresh()
 	}

@@ -70,6 +70,12 @@ import QuartzCore
 		apply()
 	}
 
+	func stopListening() {
+		mayListen = false
+		defaults.removeObject(forKey: Self.listenKey)
+		apply()
+	}
+
 	/// The music's beat pushes a light that moves with it.
 	func kick() { motion.kick(at: CACurrentMediaTime()) }
 
