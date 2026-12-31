@@ -91,9 +91,10 @@ public struct WindowState: Equatable, Sendable {
 }
 
 extension StageState {
-	/// Whether to hold the display on. `allowed` is the person's setting.
+	/// Whether to hold the display on. `allowed` is the person's setting. A clock is only to be looked
+	/// at, so it holds it while some of its window can be seen.
 	public func holdsDisplay(window: WindowState, allowed: Bool, isLocked: Bool) -> Bool {
-		isWatched && allowed && !isLocked && window.isUp
+		isWatched && allowed && !isLocked && window.isUp && (!isClock || window.canBeSeen)
 	}
 
 	/// Where the words stand: on the stage's own display, `home`, and on which others, which get a

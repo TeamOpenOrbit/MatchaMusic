@@ -274,6 +274,8 @@ class StageWindow: NSWindow {
 		NSApp.setActivationPolicy(.accessory)
 	}
 
+	// covered, uncovered, or left behind on another Space
+	func windowDidChangeOcclusionState(_ notification: Notification) { keepAwake() }
 	func windowDidMiniaturize(_ notification: Notification) { keepAwake(closing: true) }
 	func windowDidDeminiaturize(_ notification: Notification) { keepAwake() }
 	func windowDidEnterFullScreen(_ notification: Notification) { window?.stage.render() }

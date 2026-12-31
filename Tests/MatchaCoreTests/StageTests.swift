@@ -215,8 +215,8 @@ private let gone: [WindowState] = [
 	}
 	// a song on the stage, however much of the window is covered; the clock only while some of it can be seen
 	for (scene, seen, hidden) in [
-		(Scene.playing, true, true), (.paused, false, false), (.start, false, false), (.clock, true, true),
-		(.clockWithMusic, true, true),
+		(Scene.playing, true, true), (.paused, false, false), (.start, false, false), (.clock, true, false),
+		(.clockWithMusic, true, false),
 	] {
 		#expect(holds(scene, up) == seen, "\(scene)")
 		#expect(holds(scene, covered) == hidden, "\(scene) covered or on another Space")
