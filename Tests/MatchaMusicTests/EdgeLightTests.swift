@@ -229,6 +229,26 @@ struct Frame {
 	#expect(!EdgeLight(player: SlowPlayer(), defaults: defaults).mayListen)
 }
 
+/// The panels are made but never ordered in: no player here says that anything plays.
+@MainActor @Test func aNoticeThatChangesNothingKeepsTheWindows() {
+	_ = NSApplication.shared
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	light.show()
+	let made = light.windows.map(ObjectIdentifier.init)
+	#expect(!made.isEmpty)
+	// sent for the Dock coming and going, and many times a second while HDR changes its headroom
+	NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+	#expect(light.windows.map(ObjectIdentifier.init) == made)
+
+	// what does change the windows still does
+	light.looks.change { $0.thickness = 1.5 }
+	#expect(light.windows.map(ObjectIdentifier.init) == made, "a setting that is only drawn")
+	if NSScreen.screens.contains(where: { $0.safeAreaInsets.top > 0 }) {
+		light.looks.change { $0.notch = false }
+		#expect(light.windows.map(ObjectIdentifier.init) != made, "the light's shape changed")
+	}
+}
+
 @MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
 	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
 	var kicks = 0

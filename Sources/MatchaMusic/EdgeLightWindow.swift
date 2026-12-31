@@ -48,7 +48,9 @@ import QuartzCore
 	/// The second colour, when the light has two.
 	@ObservationIgnored private(set) var secondFade = Fade(.zero)
 	@ObservationIgnored private var renderer: LightRenderer?
-	@ObservationIgnored private var windows: [LightWindow] = []
+	@ObservationIgnored private(set) var windows: [LightWindow] = []
+	/// The displays the windows were made for, as they were then.
+	@ObservationIgnored private var displays: [LitDisplay] = []
 
 	init(player: any Player, defaults: UserDefaults = .standard, looks: LookStore? = nil) {
 		self.player = player
@@ -56,7 +58,7 @@ import QuartzCore
 		mayListen = defaults.bool(forKey: Self.listenKey)
 		self.looks = looks ?? LookStore(defaults: defaults)
 		super.init()
-		self.looks.onChange { [weak self] old in self?.lookChanged(from: old) }
+		self.looks.onChange { [weak self] _ in self?.lookChanged() }
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
@@ -180,9 +182,8 @@ import QuartzCore
 		return screen
 	}
 
-	private func lookChanged(from old: Look) {
-		let look = looks.look
-		if look.notch != old.notch || look.lightScreens != old.lightScreens { return rebuild() }
+	private func lookChanged() {
+		rebuild()
 		windows.forEach { $0.frameRate = frameRate }
 		apply()
 	}
@@ -195,14 +196,21 @@ import QuartzCore
 		if fade.value(at: time).w > 0 { window.pause() } else { window.hide() }
 	}
 
+	/// New windows only when a display or the light's shape on it is not what it was: the notice comes
+	/// for the Dock too, and many times a second while HDR changes its headroom.
 	@objc private func rebuild() {
-		windows.forEach { $0.close() }
-		windows = []
 		guard let renderer else { return }
 		let screens = NSScreen.screens
 		let chosen = chosenScreens(looks.look.lightScreens, of: screens.map(\.id), automatic: screens.map(\.id))
-		windows = screens.filter { chosen.contains($0.id) }.compactMap { screen in
-			LightWindow(screen: screen, shape: shape(ScreenShape(screen)), renderer: renderer) { [weak self] window, time in
+		let lit = screens.filter { chosen.contains($0.id) }
+		let next = lit.map {
+			LitDisplay(id: $0.id, frame: $0.frame, scale: $0.backingScaleFactor, shape: shape(ScreenShape($0)))
+		}
+		guard next != displays || windows.count != next.count else { return }
+		displays = next
+		windows.forEach { $0.close() }
+		windows = zip(lit, next).compactMap { screen, display in
+			LightWindow(screen: screen, shape: display.shape, renderer: renderer) { [weak self] window, time in
 				self?.draw(window, at: time)
 			}
 		}
@@ -256,6 +264,14 @@ extension ScreenShape {
 	}
 }
 
+/// What one window of the light was made for.
+private struct LitDisplay: Equatable {
+	let id: String
+	let frame: CGRect
+	let scale: CGFloat
+	let shape: ScreenShape
+}
+
 /// Above the menu bar and every app, on every Space, and never in the way of the mouse or keyboard.
 final class LightPanel: NSPanel {
 	init(frame: NSRect) {
@@ -278,7 +294,7 @@ final class LightPanel: NSPanel {
 }
 
 /// The light of one display: its panel, its picture of the screen's shape and its display link.
-@MainActor private final class LightWindow: NSObject {
+@MainActor final class LightWindow: NSObject {
 	private let panel: LightPanel
 	private let layer = CAMetalLayer()
 	private let map: MTLTexture
