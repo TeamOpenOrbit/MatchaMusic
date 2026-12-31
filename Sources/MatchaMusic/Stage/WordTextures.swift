@@ -209,7 +209,6 @@ final class WordTextures: Sendable {
 	private let queue = DispatchQueue(label: "words", qos: .userInteractive, attributes: .concurrent)
 
 	var bytes: Int { state.withLock { $0.made.values.reduce(0) { $0 + $1.bytes } } }
-	var ids: Set<Int> { state.withLock { Set($0.made.keys) } }
 
 	/// Drops every other word, asks for the missing ones in the order given, and returns what is
 	/// ready. A frame never waits; `wait` is for pictures made off screen.
