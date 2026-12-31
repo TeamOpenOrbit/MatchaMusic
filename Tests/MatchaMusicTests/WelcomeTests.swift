@@ -97,6 +97,15 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 	#expect(player.starts.withLock { $0 } == 2)
 }
 
+// the demo shares the app's settings: walking through it there is not having seen it
+@MainActor @Test func theDemoDoesNotCountTheIntroductionAsSeen() {
+	let defaults = scratch("demo")
+	let model = WelcomeModel(music: MusicStatus(player: DemoPlayer()), isMisplaced: false, defaults: defaults)
+	model.next()
+	model.connect()
+	#expect(model.music.isStarted && !model.isSeen)
+}
+
 @MainActor @Test func openingTheAppAgainIsAnswered() {
 	_ = NSApplication.shared
 	var opened = 0

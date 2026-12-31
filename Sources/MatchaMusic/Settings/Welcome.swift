@@ -55,7 +55,8 @@ enum WelcomeScreen: Equatable {
 
 	/// The one thing that makes macOS ask.
 	func connect() {
-		defaults.set(true, forKey: Self.key)
+		// the demo shares the app's settings, and must not say the real app was introduced
+		if !(music.player is DemoPlayer) { defaults.set(true, forKey: Self.key) }
 		music.start()
 	}
 
