@@ -38,6 +38,17 @@ private let film = song([
 	("별빛처럼", 0.75, 0), ("쏟아져", 0.9, 0), ("home", 0.3, 0.2), ("again", 0.9, 0),
 ])
 
+/// Long enough for a sky to gather.
+private let gathered = song([
+	("we", 0.3, 0.5), ("walked", 0.4, 0), ("until", 0.35, 0), ("the", 0.2, 0), ("pavement", 0.55, 0), ("cooled", 0.9, 0),
+	("and", 0.2, 0.25), ("counted", 0.4, 0), ("every", 0.35, 0), ("window", 0.4, 0), ("light", 0.5, 0), ("along", 0.3, 0),
+	("the", 0.2, 0), ("way", 0.4, 0),
+])
+private let gatheredKorean = song([
+	("골목", 0.4, 0.5), ("끝에", 0.35, 0), ("켜진", 0.35, 0), ("작은", 0.3, 0), ("등불", 0.55, 0), ("하나", 0.4, 0),
+	("너의", 0.35, 0.25), ("외투를", 0.5, 0), ("의자에", 0.4, 0), ("걸어", 0.3, 0), ("두고", 0.35, 0), ("밤새", 1.1, 0),
+])
+
 private func albumColors(_ background: SIMD3<Float>, _ shape: SIMD3<Float>) throws -> [SIMD3<Float>] {
 	let data = try #require(DemoPlayer.cover(of: .init("0", "t", background: background, shape: shape)))
 	let image = try #require(NSBitmapImageRep(data: data)?.cgImage)
@@ -64,7 +75,7 @@ private func scene(_ words: [Word], _ kind: LyricStyleKind, _ size: CGSize, _ co
 	throws -> LyricScene
 {
 	LyricScene(
-		LyricSong(words: words, genre: "pop", seed: 11), colors: colors, kind: kind, area: lyricArea(size.width / size.height),
+		LyricSong(words: words, genre: "pop", seed: 11), colors: colors, kind: kind, area: pictureArea(kind, size),
 		size: size, shape: shape, reduceMotion: false, renderer: try #require(LyricRenderer()))
 }
 
@@ -108,8 +119,14 @@ private func sheet(_ cells: [(String, CGImage)], columns: Int, cell: CGSize, nam
 	try save(whole, name)
 }
 
-private func areaPixels(_ size: CGSize) -> CGRect {
-	let area = lyricArea(size.width / size.height)
+/// In heights of the picture; the constellation gets the very rectangle of the stage.
+private func pictureArea(_ kind: LyricStyleKind, _ size: CGSize) -> CGRect {
+	guard kind == .constellation else { return lyricArea(size.width / size.height) }
+	return StageLayout(.lyrics, size: size).lyrics.applying(CGAffineTransform(scaleX: 1 / size.height, y: 1 / size.height))
+}
+
+private func areaPixels(_ kind: LyricStyleKind, _ size: CGSize) -> CGRect {
+	let area = pictureArea(kind, size)
 	return CGRect(
 		x: area.minX * size.height, y: area.minY * size.height, width: area.width * size.height, height: area.height * size.height
 	).insetBy(dx: -20, dy: -20).integral
@@ -127,7 +144,11 @@ private func areaPixels(_ size: CGSize) -> CGRect {
 				("japanese", japanese, "berry", 4), ("long-word", long, "berry", 2), ("grey-cover", english, "grey", 5),
 				("light-cover", english, "light", 5), ("blue-cover", english, "blue", 5),
 			]
-			for (name, words, cover, word) in cases {
+			let skies: [(String, [Word], String, Int)] = [
+				("sky", gathered, "berry", 11), ("sky-korean", gatheredKorean, "lanterns", 11), ("sky-grey-cover", gathered, "grey", 11),
+				("sky-light-cover", gathered, "light", 11), ("sky-blue-cover", gathered, "blue", 11),
+			]
+			for (name, words, cover, word) in cases + (kind == .constellation ? skies : []) {
 				let shown = try scene(words, kind, size, covers[cover]!)
 				try save(try image(shown, at: words[word].start + 0.3, into: texture), "\(kind)-\(name)-\(Int(size.width))")
 			}
@@ -157,10 +178,10 @@ private func areaPixels(_ size: CGSize) -> CGRect {
 		}
 
 		// 33 ms steps through three word changes, late enough for a constellation to have gathered
-		let words = kind == .constellation ? film : english
+		let words = kind == .constellation ? gathered : english
 		let from = kind == .constellation ? 5 : 3
 		let shown = try scene(words, kind, size, covers["berry"]!)
-		let crop = areaPixels(size)
+		let crop = areaPixels(kind, size)
 		var strip: [(String, CGImage)] = []
 		for n in 0..<24 {
 			let time = words[from].start - 0.1 + Double(n) / 30

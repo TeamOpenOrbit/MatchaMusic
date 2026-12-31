@@ -316,6 +316,29 @@ private func times(_ words: [Word]) -> [Double] {
 	}
 }
 
+private func passes(_ a: SIMD2<Float>, _ b: SIMD2<Float>, through rect: CGRect) -> Bool {
+	stride(from: 0 as Float, through: 1, by: 0.004).contains { share in
+		let point = a + (b - a) * share
+		return rect.contains(CGPoint(x: CGFloat(point.x), y: CGFloat(point.y)))
+	}
+}
+
+@Test(arguments: screens) func noLineStrikesThroughAWord(_ screen: CGSize) {
+	var inks: [String: CGRect] = [:]
+	let sky = Constellation(unevenly, on: stage(screen))
+	var struck = 0
+	for word in unevenly {
+		let shown = sky.layout(at: word.start + 0.6)
+		for line in shown where line.role == .link {
+			for placed in shown where placed.role == .word && passes(line.center, line.end, through: rect(placed, &inks)) {
+				struck += 1
+				if struck < 4 { Issue.record("a line runs through \(placed.text) at \(word.start + 0.6)") }
+			}
+		}
+	}
+	#expect(struck == 0)
+}
+
 @Test(arguments: screens) func starsAndWordsStayInTheArea(_ screen: CGSize) {
 	var inks: [String: CGRect] = [:]
 	let inside = area(screen).insetBy(dx: -1e-4, dy: -1e-4)
@@ -399,11 +422,12 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 	let landed = sky.layout(at: 3.2)
 	let stars = landed.filter { $0.role == .star && $0.height > 0.02 }
 	#expect(stars.count == 3)
-	let line = landed.first { $0.role == .link && $0.id == 2 }!
+	let pieces = landed.filter { $0.role == .link && $0.id == 2 }
 	let (from, to) = (stars[1].center, stars[2].center)
-	// from just off one star to just off the next
-	#expect(((line.center - from) * (line.center - from)).sum().squareRoot() < 0.6 * stars[1].height)
-	#expect(((line.end - to) * (line.end - to)).sum().squareRoot() < 0.6 * stars[2].height)
+	// from just off one star to just off the next, broken only where a word is in the way
+	let (start, end) = (pieces.first!.center, pieces.last!.end)
+	#expect(((start - from) * (start - from)).sum().squareRoot() < 0.6 * stars[1].height)
+	#expect(((end - to) * (end - to)).sum().squareRoot() < 0.6 * stars[2].height)
 	#expect(landed.filter { $0.role == .word }.map(\.id) == [0, 1, 2])
 	#expect(landed.filter { $0.role == .word }.map(\.current) == [0, 0, 1])
 }
@@ -436,19 +460,21 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 @Test func withReduceMotionNothingTravels() {
 	let words = Array(asSung.prefix(60))
 	let sky = Constellation(words, on: stage(screens[1], still: true))
-	var places: [String: [SIMD4<Float>]] = [:]
+	var places: [String: Set<SIMD2<Float>>] = [:]
 	for time in times(words) {
-		for placed in sky.layout(at: time) {
-			#expect(placed.role != .ring)
-			let name = "\(placed.id) \(placed.role) \(placed.current == 1) \(placed.text)"
-			// a star changes size with its colour as its word makes way; nothing else changes at all
-			if placed.role == .word || placed.role == .link {
-				let at = SIMD4(placed.center.x, placed.center.y, placed.end.x, placed.end.y)
-				if places[name]?.contains(at) != true { places[name, default: []].append(at) }
-			}
+		let shown = sky.layout(at: time)
+		#expect(!shown.contains { $0.role == .ring })
+		for placed in shown where placed.role == .word || placed.role == .star {
+			// the dust is many under one id
+			let dust = placed.role == .star && placed.height < 0.012
+			if !dust { places["\(placed.id) \(placed.role) \(placed.current == 1)", default: []].insert(placed.center) }
 		}
 	}
 	#expect(!places.isEmpty && places.values.allSatisfy { $0.count == 1 })
+	// and a line is whole as soon as it is there
+	let pair = [(1.0, "sun"), (2.0, "rain")].map { Word(text: $0.1, start: $0.0, end: $0.0 + 0.3) }
+	let two = Constellation(pair, on: stage(screens[1], still: true))
+	#expect(two.layout(at: 2.01).filter { $0.role == .link }.map(\.end) == two.layout(at: 3).filter { $0.role == .link }.map(\.end))
 }
 
 @Test func emptyAndTinySkies() {

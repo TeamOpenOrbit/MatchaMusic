@@ -20,23 +20,25 @@ private let breath = 0.2
 private let roomy = SIMD2<Float>(0.7, 0.6)
 private let nowSize: (short: Float, normal: Float) = (0.042, 0.048)
 private let thenSize: (short: Float, normal: Float) = (0.027, 0.03)
-private let held: (now: Float, more: Float, most: Float, then: Float) = (0.078, 0.02, 0.12, 0.054)  // emphasised
+private let held: (now: Float, more: Float, most: Float, then: Float) = (0.07, 0.01, 0.1, 0.05)  // emphasised
 private let starSize: (normal: Float, held: Float, past: Float) = (0.03, 0.052, 0.72)  // past: of the full size
 private let line: Float = 0.0023
-private let gap: Float = 0.011  // between a star and its word
+private let gap: Float = 0.3  // between a star and its word, in sizes of the star
 private let above: Float = 0.68  // heights from a word's centre to the top of its ink: hangul stands higher than an h
 private let below: Float = 0.8  // and to past its descenders
 private let air: Float = 0.3  // beside a word, in heights
-private let widest: Float = 0.8  // of the area, for a word and its icon
+private let widest: Float = 0.6  // of the area, for a word and its icon
+private let squeezed: [Float] = [1, 0.8, 0.64]  // a crowded sky takes an emphasised word smaller before it gives up
 private let step: Float = 0.24  // the distance from a star to the next that looks best
-private let tries = 90
+private let tries = 90  // places near the last star, and as many anywhere when none of those is free
 private let dust = 44
 
 /// Every word is a star, joined to the one before it in the order sung. The words gather into a
 /// constellation until the phrase is long enough or there is no room left, and a new one begins.
 ///
 /// All the places are chosen when the song is made, from the seed, as shares of the area. A word
-/// takes a place where it, as large as it is sung, covers nothing that is there with it.
+/// takes a place where it, as large as it is sung, covers nothing that is there with it. A line
+/// that has to pass a word stops short of it and goes on behind.
 public struct Constellation: LyricStyle {
 	private struct Node: Sendable {
 		var star = SIMD2<Float>.zero
@@ -58,18 +60,21 @@ public struct Constellation: LyricStyle {
 		}
 
 		/// Whether the segment from `a` to `b` passes through.
-		func crosses(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Bool {
+		func crosses(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Bool { span(a, b) != nil }
+
+		/// The part of that segment inside, as shares of it.
+		func span(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> ClosedRange<Float>? {
 			var (from, to): (Float, Float) = (0, 1)
 			for axis in 0..<2 {
 				let d = b[axis] - a[axis]
 				if abs(d) < 1e-6 {
-					if a[axis] < low[axis] || a[axis] > high[axis] { return false }
+					if a[axis] < low[axis] || a[axis] > high[axis] { return nil }
 					continue
 				}
 				let (near, far) = ((low[axis] - a[axis]) / d, (high[axis] - a[axis]) / d)
 				(from, to) = (max(from, min(near, far)), min(to, max(near, far)))
 			}
-			return from < to
+			return from < to ? from...to : nil
 		}
 	}
 
@@ -104,12 +109,20 @@ public struct Constellation: LyricStyle {
 			if i > 0 { node.lead = min(node.lead, max(word.start - words[i - 1].start, 0)) }
 
 			let over = i == 0 || song.floors[i] == i || i - sky >= most || (i - sky >= enough && pause >= breath)
-			if !over, let placed = next(node, i, since: sky, seed: stage.seed, unit: unit) {
+			var placed: Node?
+			for share in emphasised ? squeezed : [1] where !over && placed == nil {
+				var smaller = node
+				smaller.now = max(node.now * share, 1.3 * node.then)
+				placed = next(smaller, i, since: sky, seed: stage.seed, unit: unit)
+			}
+			if let placed {
 				node = placed
 			} else {
 				sky = i
 				node.side = roll(stage.seed, i, 4) < 0.5 ? -1 : 1
-				let middle = low + span * SIMD2(0.38 + 0.24 * roll(stage.seed, i, 5), 0.4 + 0.2 * roll(stage.seed, i, 6))
+				var middle = low + span * SIMD2(0.38 + 0.24 * roll(stage.seed, i, 5), 0.42 + 0.16 * roll(stage.seed, i, 6))
+				// the star and its word together are what stands there
+				middle.y -= node.side * (node.size / 2 + gap * node.size + node.now) / 2
 				node.star = inside(middle, node, i)
 			}
 			node.sky = sky
@@ -130,10 +143,10 @@ public struct Constellation: LyricStyle {
 
 	/// `star` moved as little as it takes for the star, its ring and its word to be in the area.
 	private func inside(_ star: SIMD2<Float>, _ node: Node, _ i: Int) -> SIMD2<Float> {
-		let ring = 1.5 * node.size
+		let ring = 0.95 * node.size
 		// a little to spare: ink may lean past the advance of its word
 		let across = max(ring, (song.groupWidth(i) / 2 + 0.1) * node.now)
-		let reach = max(ring, node.size / 2 + gap + (above + below) * node.now)
+		let reach = max(ring, node.size * (0.5 + gap) + (above + below) * node.now)
 		let (up, down) = node.side < 0 ? (reach, ring) : (ring, reach)
 		func clamp(_ x: Float, _ low: Float, _ high: Float) -> Float { high < low ? (low + high) / 2 : min(max(x, low), high) }
 		return [
@@ -145,15 +158,23 @@ public struct Constellation: LyricStyle {
 	/// Where the word of `i` stands, as sung or small, `y` its centre.
 	private func wordY(_ node: Node, large: Bool) -> Float {
 		let height = large ? node.now : node.then
-		let radius = node.size / 2 * (large ? 1 : starSize.past)
-		return node.star.y + node.side * (radius + gap * (large ? 1 : 0.6) + (node.side < 0 ? below : above) * height)
+		let clear = node.size * (large ? 0.5 + gap : starSize.past * (0.5 + gap))
+		return node.star.y + node.side * (clear + (node.side < 0 ? below : above) * height)
+	}
+
+	/// Where the letters and the icon of `i` are, as sung or small.
+	private func letters(_ i: Int, _ node: Node, large: Bool) -> Box {
+		let height = large ? node.now : node.then
+		let half = (song.groupWidth(i) / 2 + air / 2) * height
+		let y = wordY(node, large: large)
+		return Box(low: [node.star.x - half, y - above * height], high: [node.star.x + half, y + below * height])
 	}
 
 	/// The word and its star. A large word also covers where its small self will be.
 	private func boxes(_ i: Int, _ node: Node, large: Bool) -> [Box] {
 		let height = large ? node.now : node.then
 		let half = song.groupWidth(i) * height / 2 + air * height
-		let near = node.star.y + node.side * (node.size / 2 * starSize.past + gap * 0.6)
+		let near = node.star.y + node.side * node.size * starSize.past * (0.5 + gap)
 		let far = wordY(node, large: large) + node.side * (node.side < 0 ? above : below) * height
 		let star = SIMD2<Float>(repeating: node.size / 2)
 		return [
@@ -174,32 +195,45 @@ public struct Constellation: LyricStyle {
 		let taken = (sky..<i).flatMap { boxes($0, nodes[$0], large: $0 == i - 1) }
 
 		var best: (cost: Float, node: Node)?
-		for n in 0..<tries {
+		for n in 0..<2 * tries {
+			// the far places are only for a sky with no room left nearby
+			if n == tries, best != nil { break }
 			let salt = UInt64(1000 + 3 * n)
 			let way: Float = roll(seed, i, salt) < 0.8 ? turn : -turn
 			let move = SIMD2((roll(seed, i, salt + 1) * 2 - 1) * 0.45, way * (0.04 + 0.36 * roll(seed, i, salt + 2))) * span
+			let anywhere = SIMD2(Float(area.minX), Float(area.minY)) + SIMD2(roll(seed, i, salt + 1), roll(seed, i, salt + 2)) * span
 			var at = node
 			at.side = n % 2 == 0 ? -1 : 1
-			at.star = inside(last + move, at, i)
+			at.star = inside(n < tries ? last + move : anywhere, at, i)
 			let mine = boxes(i, at, large: true)
 			if mine.contains(where: { box in taken.contains(where: box.meets) }) { continue }
-
 			let path = at.star - last
 			let length = (path * path).sum().squareRoot()
 			let from = (at.star - centre) / span
 			var cost = abs(length / (step * unit) - 1) + 1.6 * (from * from).sum().squareRoot()
 			if path.y * turn < 0 { cost += 0.7 }
-			// a line through a word, its own included, or across another line, is hard to read
-			if mine[0].crosses(last, at.star) { cost += 2 }
-			for box in stride(from: 0, to: taken.count - 2, by: 2) where taken[box].crosses(last, at.star) { cost += 2 }
+			// a line is broken where it meets a word, so better that it meets none
+			if mine[0].crosses(last, at.star) { cost += 3 }
+			for box in stride(from: 0, to: taken.count, by: 2) where taken[box].crosses(last, at.star) { cost += 3 }
+			for j in sky + 1..<i where mine[0].crosses(nodes[j - 1].star, nodes[j].star) { cost += 2 }
 			for j in sky..<i {
 				let away = at.star - nodes[j].star
 				cost += 1.5 * max(0, 1 - (away * away).sum().squareRoot() / (0.2 * unit))
-				if j > sky, j < i - 1, meet(last, at.star, nodes[j - 1].star, nodes[j].star) { cost += 1.5 }
+				guard j < i - 1 else { continue }
+				// nor may it run through another star, or across another line
+				if distance(nodes[j].star, from: last, to: at.star) < 0.04 * unit { cost += 4 }
+				if j > sky, meet(last, at.star, nodes[j - 1].star, nodes[j].star) { cost += 1.5 }
 			}
 			if cost < best?.cost ?? .infinity { best = (cost, at) }
 		}
 		return best?.node
+	}
+
+	private func distance(_ p: SIMD2<Float>, from a: SIMD2<Float>, to b: SIMD2<Float>) -> Float {
+		let (ab, ap) = (b - a, p - a)
+		let along = min(max((ap * ab).sum() / max((ab * ab).sum(), 1e-9), 0), 1)
+		let away = ap - ab * along
+		return (away * away).sum().squareRoot()
 	}
 
 	private func meet(_ a: SIMD2<Float>, _ b: SIMD2<Float>, _ c: SIMD2<Float>, _ d: SIMD2<Float>) -> Bool {
@@ -259,6 +293,13 @@ public struct Constellation: LyricStyle {
 		/// 0 to 1, fast then slowing.
 		func eased(_ x: Float) -> Float { 1 - (1 - x) * (1 - x) * (1 - x) }
 
+		/// The words to be seen, which the lines go behind.
+		let shownWords = range.flatMap { j -> [Box] in
+			guard time >= words[j].start else { return [] }
+			let turned = past(j)
+			return (turned < 1 ? [letters(j, nodes[j], large: true)] : []) + (turned > 0 ? [letters(j, nodes[j], large: false)] : [])
+		}
+
 		let first = range.lowerBound
 		let speckled = shown * ramp(age(first), dusting)
 		for speck in specks[first] ?? [] {
@@ -281,12 +322,21 @@ public struct Constellation: LyricStyle {
 				to = from + (to - from) * eased(ramp(age(j), lasts))
 			}
 			let new = 1 - past(j)
-			add(.link, j, from, line, opacity * (0.55 + 0.3 * new), current: new, end: to)
+			var open: Float = 0
+			let hidden = shownWords.compactMap { $0.span(from, to) }.sorted { $0.lowerBound < $1.lowerBound }
+			for gone in hidden + [1...1] {
+				// a short stub between two words would read as a dash in one of them
+				if (gone.lowerBound - open) * length > 8 * line {
+					let (a, b) = (from + (to - from) * open, from + (to - from) * gone.lowerBound)
+					add(.link, j, a, line, opacity * (0.62 + 0.3 * new), current: new, end: b)
+				}
+				open = max(open, gone.upperBound)
+			}
 		}
 		for j in range where !still && time >= words[j].start {
 			let gone = ramp(time - words[j].start, ringing)
 			if gone < 1 {
-				add(.ring, j, nodes[j].star, nodes[j].size * (1.4 + 1.6 * eased(gone)), 0.75 * shown * (1 - gone), current: 1)
+				add(.ring, j, nodes[j].star, nodes[j].size * (1.3 + 0.6 * eased(gone)), 0.8 * shown * (1 - gone), current: 1)
 			}
 		}
 		for j in range where age(j) > 0 {
@@ -301,7 +351,7 @@ public struct Constellation: LyricStyle {
 			let opacity = shown * ramp(time - words[j].start, fade) * (1 - past(j))
 			let node = nodes[j]
 			let x = song.wordX(j, middle: node.star.x, height: node.now)
-			add(.glow, j, [x, wordY(node, large: true)], node.now, 0.6 * opacity, current: 1, text: words[j].text, blur: 0.1 * node.now)
+			add(.glow, j, [x, wordY(node, large: true)], node.now, 0.75 * opacity, current: 1, text: words[j].text, blur: 0.1 * node.now)
 		}
 		// the sung word last, so that nothing lies over it
 		for j in range where time >= words[j].start {
