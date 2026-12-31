@@ -146,3 +146,51 @@ func theDepthHasNoFold(shape: ScreenShape) {
 	#expect(laptop.underNotch(x: 100, y: 5) < 0.001)
 	#expect(monitor.underNotch(x: 1280, y: 5) == 0)
 }
+
+@Test func aKickPushesTheLightOnAndTheModeStillHasItsPace() {
+	var motion = LightMotion()
+	motion.set(.playing, at: 0)
+	let steady = motion
+	motion.kick(at: 10)
+	#expect(motion.laps(at: 10) == steady.laps(at: 10))
+	// most of the push at its start, all of it after 0.12 s, and it stays
+	#expect(motion.laps(at: 10.06) - steady.laps(at: 10.06) > LightMotion.push * 0.7)
+	#expect(abs(motion.laps(at: 10.12) - steady.laps(at: 10.12) - LightMotion.push) < 1e-9)
+	#expect(abs(motion.laps(at: 90) - steady.laps(at: 90) - LightMotion.push) < 1e-9)
+}
+
+@Test func kicksNeverMakeTheLightJumpOrRunBack() {
+	var motion = LightMotion()
+	motion.set(.playing, at: 0)
+	// apart, on top of each other, and across every change of mode
+	var kicks = [1, 1.001, 1.002, 1.05, 1.06, 2, 2.5, 2.99, 3.05, 4, 5.02, 6, 6.01]
+	var changes: [(Double, LightMode)] = [(3, .still), (3.5, .playing), (5, .idle), (5.5, .playing), (6.02, .still)]
+	var last = motion.laps(at: 0)
+	for step in 1...9000 {
+		let time = Double(step) / 1000
+		if let next = changes.first, time >= next.0 {
+			motion.set(next.1, at: time)
+			changes.removeFirst()
+		}
+		if let next = kicks.first, time >= next {
+			motion.kick(at: time)
+			kicks.removeFirst()
+		}
+		let laps = motion.laps(at: time)
+		#expect(laps >= last, "ran back at \(time)")
+		// the steady speed and one push, never two
+		#expect(laps - last <= (1 / 2.8 + 2 * LightMotion.push / LightMotion.pushTime) / 1000 + 1e-9, "jumped at \(time)")
+		last = laps
+	}
+	#expect(!motion.moves(at: 9))
+}
+
+@Test func onlyALightThatMovesWithTheMusicIsPushed() {
+	for mode in [LightMode.idle, .still] {
+		var motion = LightMotion()
+		motion.set(mode, at: 0)
+		let before = motion.laps(at: 20)
+		motion.kick(at: 10)
+		#expect(motion.laps(at: 20) == before)
+	}
+}
