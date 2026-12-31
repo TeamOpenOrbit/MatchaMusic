@@ -59,8 +59,8 @@ final class LookPanel: NSPanel {
 	static let size = NSSize(width: 360, height: 640)
 	let content: LookPanelView
 
-	init(looks: LookStore, model: StageModel, updates: Updates? = nil, system: PanelSystem = .live) {
-		content = LookPanelView(looks: looks, model: model, updates: updates, system: system)
+	init(looks: LookStore, model: StageModel, updates: Updates? = nil, light: EdgeLight? = nil, system: PanelSystem = .live) {
+		content = LookPanelView(looks: looks, model: model, updates: updates, light: light, system: system)
 		super.init(
 			contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered,
 			defer: false)
@@ -123,6 +123,8 @@ final class LookPanel: NSPanel {
 	private let looks: LookStore
 	private let model: StageModel
 	private let updates: LookPanel.Updates?
+	/// For what it may hear.
+	private let light: EdgeLight?
 	private let system: PanelSystem
 
 	let sections = NSSegmentedControl(
@@ -140,10 +142,11 @@ final class LookPanel: NSPanel {
 		didSet { showSection() }
 	}
 
-	init(looks: LookStore, model: StageModel, updates: LookPanel.Updates?, system: PanelSystem) {
+	init(looks: LookStore, model: StageModel, updates: LookPanel.Updates?, light: EdgeLight?, system: PanelSystem) {
 		self.looks = looks
 		self.model = model
 		self.updates = updates
+		self.light = light
 		self.system = system
 		super.init(frame: NSRect(origin: .zero, size: LookPanel.size))
 		build()
@@ -293,6 +296,7 @@ final class LookPanel: NSPanel {
 		let stillNote = note("‘동작 줄이기’가 켜져 있어 빛은 움직이지 않습니다.")
 		add(page, stillNote)
 		refreshers.append { [unowned self] in stillNote.isHidden = !system.reducesMotion() }
+		if let light, light.ear?.needsAsking == true { fillListening(page, light) }
 		add(page, slider("굵기", \.thickness, Look.thicknesses) { 1 })
 		add(page, slider("번짐", \.glow, Look.glows) { 1 })
 		add(page, slider("밝기", \.brightness, Look.brightnesses) { 1 })
@@ -309,6 +313,23 @@ final class LookPanel: NSPanel {
 		if !hasNotch { add(page, note("노치가 있는 화면이 없어 달라지지 않습니다.")) }
 		add(page, segments("프레임", \.frameRate, [("초당 30", 30), ("초당 60", 60)], automatic: 30))
 		add(page, note("60은 더 부드럽고, 30은 CPU를 덜 씁니다."))
+	}
+
+	/// The way to the permission the beat needs, and what to do when nothing comes through.
+	private func fillListening(_ page: NSStackView, _ light: EdgeLight) {
+		let why = note("박자에 맞추려면 음악 앱의 소리를 들어야 합니다. 아래 버튼을 누르면 노래가 나올 때 macOS가 허용을 묻고, 그전에는 일정한 속도로 돕니다.")
+		let ask = NSButton(title: "음악 듣기 시작", target: nil, action: nil)
+		wire(ask) { light.startListening() }
+		name(ask, "음악 듣기 시작")
+		let deaf = note(
+			"음악 앱의 소리가 들어오지 않아 일정한 속도로 돕니다. 허용하지 않았다면 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음의 ‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요."
+		)
+		for view in [why, ask, deaf] { add(page, view) }
+		refreshers.append { [unowned self] in
+			let follows = (looks.look.motion ?? .music) == .music && !system.reducesMotion()
+			(why.isHidden, ask.isHidden) = (!follows || light.mayListen, !follows || light.mayListen)
+			deaf.isHidden = !follows || !light.mayListen || !light.hearsNothing
+		}
 	}
 
 	private func fillWords(_ page: NSStackView) {

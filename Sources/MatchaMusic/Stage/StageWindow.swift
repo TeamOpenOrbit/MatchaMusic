@@ -114,7 +114,7 @@ class StageWindow: NSWindow {
 	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
 		if activating { open() } else { show(asked: false) }
 		guard let window else { return }
-		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates)
+		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates, light: light)
 		self.panel = panel
 		if let section { panel.content.section = section }
 		if !panel.isVisible {
