@@ -18,7 +18,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      # one at a time: side by side they share the main thread, and on a slow machine wait past their limits
+      - run: swift test --no-parallel
   build:
     runs-on: macos-15
     steps:
