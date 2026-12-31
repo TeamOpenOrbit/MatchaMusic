@@ -1,12 +1,7 @@
 /// The next moment after `time` at which the stage starts to change on its own: a word arrives, or
 /// the last word of a phrase starts to fade. nil when the song has nothing left to show.
 public func nextMove(_ words: [Word], after time: Double) -> Double? {
-	var low = 0
-	var high = words.count
-	while low < high {
-		let mid = (low + high) / 2
-		if words[mid].start <= time { low = mid + 1 } else { high = mid }
-	}
+	let low = wordIndex(words, at: time).map { $0 + 1 } ?? 0
 	var next = low < words.count ? words[low].start : nil
 	if low > 0, low == words.count || followsBreak(words, low) {
 		let fade = max(words[low - 1].start, words[low - 1].end) + fadeAfter
