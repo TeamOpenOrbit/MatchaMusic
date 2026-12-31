@@ -358,13 +358,13 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 	#expect(!shown.isAwake && shown.sleepsFor == nil, "nothing left to show")
 }
 
-@MainActor @Test func framesFlowAgainBeforeTheWordAfterALongRest() async throws {
+@MainActor @Test func framesFlowAgainBeforeTheWordAfterALongRest() async {
 	let shown = view([0.0, 2].map { Word(text: "sun", start: $0, end: $0 + 0.1) }, kind: .stack) { $0 }
 	shown.follow(playing: true)
 	await frame(shown, at: 0.6)
 	#expect(!shown.isAwake)
 	#expect(shown.tick(at: 0.7) == nil, "nothing changed")
-	try await Task.sleep(for: .seconds(shown.sleepsFor! + 0.1))
+	await wait { shown.isAwake }
 	#expect(shown.isAwake)
 	#expect(shown.tick(at: 1.75) != nil, "the display is kept busy")
 	#expect(shown.isAwake)
