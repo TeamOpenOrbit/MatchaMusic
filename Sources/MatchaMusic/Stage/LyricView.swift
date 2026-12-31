@@ -8,11 +8,43 @@ enum LyricStyleKind: String, CaseIterable, Sendable {
 	case stack
 	/// 휜 스택
 	case bent
+	/// 별자리
+	case constellation
 
 	/// Anything unknown is the automatic one.
 	init(_ look: Look) { self = look.style.flatMap(Self.init(rawValue:)) ?? .stack }
 
-	func colors(_ album: [SIMD3<Float>]) -> LyricColors { lyricColors(album, bent: self == .bent) }
+	/// Whether the sung word stands on a box.
+	var hasBox: Bool { self != .constellation }
+
+	func style(_ words: [Word], on stage: Stage) -> any LyricStyle {
+		switch self {
+		case .stack: Stack(words, on: stage)
+		case .bent: BentStack(words, on: stage)
+		case .constellation: Constellation(words, on: stage)
+		}
+	}
+
+	func colors(_ album: [SIMD3<Float>]) -> LyricColors {
+		self == .constellation ? skyColors(album) : lyricColors(album, bent: self == .bent)
+	}
+
+	/// The same with the person's choices on top. Those for a box mean nothing without one.
+	func chosen(_ album: [SIMD3<Float>], _ look: Look) -> (colors: LyricColors, adjusted: LyricColors.Adjusted) {
+		var look = look
+		if !hasBox { look.box = false }
+		return colors(album).chosen(look)
+	}
+}
+
+extension Placed.Role {
+	/// Whether it is drawn from the pictures of a word; the rest are only shapes.
+	var needsSprites: Bool {
+		switch self {
+		case .word, .icon, .backdrop, .glow: true
+		case .star, .ring, .link: false
+		}
+	}
 }
 
 /// What a song is for the lyrics.
@@ -60,9 +92,9 @@ struct LyricScene {
 		let inner = area.insetBy(dx: area.width * (1 - shrink) / 2, dy: area.height * (1 - shrink) / 2)
 		let stage = Stage(
 			area: inner, seed: song.seed, still: reduceMotion, icons: look.icons != .off, size: zoom, width: wordWidth(in: face))
-		let style: any LyricStyle = kind == .stack ? Stack(words, on: stage) : BentStack(words, on: stage)
+		let style = kind.style(words, on: stage)
 		let raster = WordRaster(
-			device: renderer.device, queue: renderer.queue, shape: look.shape ?? .plain,
+			device: renderer.device, queue: renderer.queue, shape: kind.hasBox ? look.shape ?? .plain : nil,
 			roundness: look.roundness.map { CGFloat($0) } ?? roundnessOf(words, genre: song.genre), face: face)
 		self.zoom = zoom
 		self.kind = kind
@@ -71,7 +103,7 @@ struct LyricScene {
 		self.size = size
 		self.renderer = renderer
 		self.raster = raster
-		colors = kind.colors(album).chosen(look).colors
+		colors = kind.chosen(album, look).colors
 		backdropBehind = look.icons == .behind
 		lens = SIMD2(Float(area.midX), Float(area.midY))
 		let height = size.height
@@ -80,7 +112,7 @@ struct LyricScene {
 			var tall: Float = 0
 			for j in id..<min(id + 8, words.count) {
 				let next = j + 1 < words.count ? words[j + 1].start : .infinity
-				for placed in style.layout(at: min(words[j].start + 0.3, next - 1e-4)) where placed.id == id {
+				for placed in style.layout(at: min(words[j].start + 0.3, next - 1e-4)) where placed.id == id && placed.role == .word {
 					tall = max(tall, placed.height)
 				}
 			}
@@ -90,7 +122,7 @@ struct LyricScene {
 
 	/// Colours and opacities change without setting anything up again.
 	mutating func recolor(_ album: [SIMD3<Float>], look: Look) {
-		colors = kind.colors(album).chosen(look).colors
+		colors = kind.chosen(album, look).colors
 	}
 
 	/// What is on the stage at `time`: what the style places, over the large icon if there is to be one.
@@ -104,13 +136,13 @@ struct LyricScene {
 	func draw(_ placed: [Placed], at time: Double, into target: MTLTexture, with commands: MTLCommandBuffer, wait: Bool = false) -> Bool {
 		let sprites = prepare(placed, at: time, wait: wait)
 		renderer.draw(placed, sprites: sprites, colors: colors, lens: lens, zoom: zoom, into: target, with: commands)
-		return placed.allSatisfy { sprites[$0.id] != nil }
+		return placed.allSatisfy { !$0.role.needsSprites || sprites[$0.id] != nil }
 	}
 
 	/// The newest word first, then what is coming: the textures to keep, ready or on their way.
 	func prepare(_ placed: [Placed], at time: Double, wait: Bool = false) -> [Int: WordSprites] {
 		var ids: [Int] = []
-		for word in placed.reversed() where ids.last != word.id && !ids.contains(word.id) { ids.append(word.id) }
+		for word in placed.reversed() where word.role.needsSprites && ids.last != word.id && !ids.contains(word.id) { ids.append(word.id) }
 		let next = (wordIndex(words, at: time) ?? -1) + 1
 		ids += (next..<min(next + Self.ahead, words.count)).filter { !ids.contains($0) }
 		return textures.keep(ids, wait: wait, make: largest)

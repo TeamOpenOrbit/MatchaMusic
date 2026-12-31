@@ -199,6 +199,10 @@ private let demo = DemoPlayer.songs[0].track
 		("box-thin", { $0.boxOpacity = 0.3 }), ("shape-cloud", { $0.shape = .cloud }),
 		("corner-100", { $0.roundness = 1 }), ("corner-0", { $0.roundness = 0 }), ("icons-off", { $0.icons = .off }),
 		("icons-behind", { $0.icons = .behind }), ("offset-early", { $0.songOffsets = [songKey(title: demo.title, artist: demo.artist): 40] }),
+		("sky", { $0.style = "constellation" }), ("sky-140", { ($0.style, $0.size) = ("constellation", 1.4) }),
+		("sky-70", { ($0.style, $0.size) = ("constellation", 0.7) }),
+		("sky-behind", { ($0.style, $0.icons) = ("constellation", .behind) }),
+		("sky-colours", { ($0.style, $0.now, $0.past) = ("constellation", RGB(value: 0x33FF66), RGB(value: 0x66AAFF)) }),
 		("wordless", { $0.lyricScreens = ["elsewhere"] }),
 	]
 	for (name, change) in changes {
