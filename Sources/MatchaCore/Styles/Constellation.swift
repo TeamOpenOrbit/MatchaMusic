@@ -92,7 +92,9 @@ public struct Constellation: LyricStyle {
 		guard area.width > 0, area.height > 0 else { return }
 		let low = SIMD2(Float(area.minX), Float(area.minY))
 		let span = SIMD2(Float(area.width), Float(area.height))
-		let unit = min(1, span.x / roomy.x, span.y / roomy.y)
+		// the area of a larger size is smaller by as much, which must not make the words small again
+		let room = span * max(stage.size, 1)
+		let unit = min(1, room.x / roomy.x, room.y / roomy.y)
 		let ratios = sungRatios(words)
 
 		var sky = 0

@@ -74,9 +74,11 @@ private func covers() throws -> [String: [SIMD3<Float>]] {
 private func scene(_ words: [Word], _ kind: LyricStyleKind, _ size: CGSize, _ colors: [SIMD3<Float>], shape: BoxShape = .plain)
 	throws -> LyricScene
 {
-	LyricScene(
+	var look = Look()
+	look.shape = shape
+	return LyricScene(
 		LyricSong(words: words, genre: "pop", seed: 11), colors: colors, kind: kind, area: pictureArea(kind, size),
-		size: size, shape: shape, reduceMotion: false, renderer: try #require(LyricRenderer()))
+		size: size, look: look, reduceMotion: false, renderer: try #require(LyricRenderer()))
 }
 
 /// A frame over black, as the stage shows it.

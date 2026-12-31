@@ -49,10 +49,11 @@ struct LyricRenderer: Sendable {
 		case tinted, own, star, ring, link
 	}
 
-	/// `target` is the whole view. The lens stands still on `lens`, in screen heights.
+	/// `target` is the whole view. The lens stands still on `lens`, in screen heights, and the whole
+	/// picture is zoomed about it.
 	func draw(
-		_ placed: [Placed], sprites: [Int: WordSprites], colors: LyricColors, lens: SIMD2<Float>, into target: MTLTexture,
-		with commands: MTLCommandBuffer
+		_ placed: [Placed], sprites: [Int: WordSprites], colors: LyricColors, lens: SIMD2<Float>, zoom: Float = 1,
+		into target: MTLTexture, with commands: MTLCommandBuffer
 	) {
 		let pass = MTLRenderPassDescriptor()
 		pass.colorAttachments[0].texture = target
@@ -62,6 +63,13 @@ struct LyricRenderer: Sendable {
 		guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
 		encoder.setRenderPipelineState(pipeline)
 		let view = SIMD2(Float(target.width), Float(target.height))
+		if zoom != 1 {
+			let shift = lens * view.y * (1 - zoom)
+			encoder.setViewport(
+				MTLViewport(
+					originX: Double(shift.x), originY: Double(shift.y), width: Double(view.x * zoom), height: Double(view.y * zoom),
+					znear: 0, zfar: 1))
+		}
 
 		func put(_ quad: inout Quad, _ texture: MTLTexture? = nil) {
 			encoder.setVertexBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
@@ -71,8 +79,7 @@ struct LyricRenderer: Sendable {
 		}
 
 		/// A shape drawn from its formula, so it is sharp at any size.
-		func shape(_ kind: Kind, _ item: Placed, _ color: SIMD3<Float>) {
-			let alpha = item.opacity
+		func shape(_ kind: Kind, _ item: Placed, _ color: SIMD3<Float>, _ alpha: Float) {
 			var quad = Quad(
 				color: SIMD4(color * alpha, alpha), view: view, origin: item.center * view.y, size: .zero, lens: .zero,
 				axis: [1, 0], radius: item.height / 2 * view.y, row: 0, bend: 0, level: 0, margin: 0, line: 0.0016 * view.y,
@@ -120,21 +127,23 @@ struct LyricRenderer: Sendable {
 		for word in placed {
 			// from the past colour to the one of the light around the sung word
 			let lit = colors.past + (colors.icon - colors.past) * word.current
+			let alpha = word.opacity * (colors.pastOpacity + (colors.currentOpacity - colors.pastOpacity) * word.current)
 			switch word.role {
+			case .backdrop: draw(sprites[word.id]?.icon, word, SIMD3(repeating: 0.85), word.opacity)
 			case .icon: draw(sprites[word.id]?.icon, word, colors.icon, word.opacity)
-			case .glow: draw(sprites[word.id]?.letters, word, colors.icon, word.opacity)
-			case .star: shape(.star, word, lit)
-			case .ring: shape(.ring, word, lit)
-			case .link: shape(.link, word, lit)
+			case .glow: draw(sprites[word.id]?.letters, word, colors.icon, alpha)
+			case .star: shape(.star, word, lit, alpha)
+			case .ring: shape(.ring, word, lit, alpha)
+			case .link: shape(.link, word, lit, alpha)
 			case .word: break
 			}
 			guard word.role == .word else { continue }
-			if let box = colors.box { draw(sprites[word.id]?.box, word, box, word.box * word.opacity) }
+			if let box = colors.box { draw(sprites[word.id]?.box, word, box, word.box * word.opacity * colors.boxOpacity) }
 			let plain = colors.past + (colors.current - colors.past) * word.current
 			// the letters follow their box, so dark ones are light again before the box has gone
 			let color = plain + (colors.onBox - plain) * (colors.box == nil ? 0 : word.box)
-			draw(sprites[word.id]?.letters, word, color, word.opacity)
-			draw(sprites[word.id]?.emoji, word, .one, word.opacity, own: true)
+			draw(sprites[word.id]?.letters, word, color, alpha)
+			draw(sprites[word.id]?.emoji, word, .one, alpha, own: true)
 		}
 		encoder.endEncoding()
 	}

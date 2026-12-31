@@ -253,8 +253,12 @@ private func area(_ screen: CGSize) -> CGRect {
 	return points.applying(CGAffineTransform(scaleX: 1 / screen.height, y: 1 / screen.height))
 }
 
-private func stage(_ screen: CGSize, seed: UInt64 = 42, still: Bool = false) -> Stage {
-	Stage(area: area(screen), seed: seed, still: still, width: wordWidth)
+/// A larger size is set up in a smaller area, which is zoomed to the whole one.
+private func stage(_ screen: CGSize, seed: UInt64 = 42, still: Bool = false, size: Float = 1) -> Stage {
+	let whole = area(screen)
+	let cut = CGFloat(1 - 1 / size) / 2
+	return Stage(
+		area: whole.insetBy(dx: whole.width * cut, dy: whole.height * cut), seed: seed, still: still, size: size, width: wordWidth)
 }
 
 /// The ink of a word in the font the renderer sets it in, in ascender heights around the point a
@@ -299,8 +303,8 @@ private func times(_ words: [Word]) -> [Double] {
 
 @Test(arguments: screens) func noWordEverCoversAnother(_ screen: CGSize) {
 	var inks: [String: CGRect] = [:]
-	for (words, seed) in [(asSung, 42 as UInt64), (unevenly, 7)] {
-		let sky = Constellation(words, on: stage(screen, seed: seed))
+	for (words, seed, size) in [(asSung, 42 as UInt64, 1 as Float), (unevenly, 7, 1), (unevenly, 7, 1.4)] {
+		let sky = Constellation(words, on: stage(screen, seed: seed, size: size))
 		var met = 0
 		for time in times(words) {
 			let shown = sky.layout(at: time).filter { $0.role == .word }
@@ -375,6 +379,39 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 	print("sky \(Int(screen.width))x\(Int(screen.height)): \(sizes.count) skies, \(mean) words on average, most \(sizes.max()!)")
 	#expect(sizes.max()! <= 14)
 	#expect(mean > 5, "\(mean)")
+}
+
+@Test(arguments: screens) func aLargerSizeIsLarger(_ screen: CGSize) {
+	func height(_ size: Float) -> Float {
+		let words = Array(asSung.prefix(40))
+		let sky = Constellation(words, on: stage(screen, size: size))
+		let heights = words.compactMap { word in
+			sky.layout(at: word.start + 0.04).last { $0.role == .word && $0.text == word.text }?.height
+		}
+		return heights.sorted()[heights.count / 2] * size
+	}
+	#expect(height(1.4) > 1.3 * height(1))
+}
+
+@Test func theLargeIconLeavesWithoutAJump() throws {
+	let words = [Word(text: "moon", start: 1, end: 2), Word(text: "over", start: 2, end: 3)]
+	let sky = Constellation(words, on: stage(screens[0]))
+	var last: Float?
+	for time in stride(from: 1.9, through: 2.12, by: 0.005) {
+		let large = backdrop(sky.layout(at: time), words: words, at: time, center: [1, 0.5]).first { $0.id == 0 }?.opacity ?? 0
+		if let last { #expect(abs(large - last) < 0.02 && large <= last, "\(last) to \(large) at \(time)") }
+		last = large
+	}
+	#expect(last == 0)
+}
+
+@Test func whatIsSetForABoxDoesNotReachTheStars() {
+	var look = Look()
+	(look.box, look.boxColor) = (true, RGB(SIMD3(0, 1, 0)))
+	let album: [SIMD3<Float>] = [[0.8, 0.1, 0.3], [0.9, 0.4, 0.1]]
+	#expect(LyricStyleKind.constellation.chosen(album, look).colors == LyricStyleKind.constellation.chosen(album, Look()).colors)
+	#expect(LyricStyleKind.constellation.chosen(album, look).adjusted == [])
+	#expect(LyricStyleKind.stack.chosen(album, look).colors != LyricStyleKind.stack.chosen(album, Look()).colors)
 }
 
 @Test func theSameSeedGivesTheSameSky() {

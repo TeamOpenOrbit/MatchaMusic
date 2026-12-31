@@ -4,9 +4,9 @@ import Foundation
 /// One thing on the stage. Lengths are in screen heights, the origin is the top left.
 /// The list is drawn in its order.
 public struct Placed: Equatable, Sendable {
-	/// `glow` is the light around a word, `star` a four-pointed one, `ring` a circle around it,
-	/// `link` a line between two places.
-	public enum Role: Equatable, Sendable { case word, icon, glow, star, ring, link }
+	/// `backdrop` is the sung word's icon, large and faint behind everything. `glow` is the light around
+	/// a word, `star` a four-pointed one, `ring` a circle around it, `link` a line between two places.
+	public enum Role: Equatable, Sendable { case word, icon, backdrop, glow, star, ring, link }
 
 	/// Index of the word; whatever else comes with it shares it.
 	public var id: Int
@@ -39,11 +39,21 @@ public struct Stage: Sendable {
 	public let width: @Sendable (String) -> Float
 	/// Reduce motion: words change with a short crossfade and nothing travels.
 	public let still: Bool
+	/// Whether words have their icons beside them.
+	public let icons: Bool
+	/// The size the person asked for. A style that fills its area takes it into account above 1; the
+	/// picture is zoomed to it as a whole besides.
+	public let size: Float
 
-	public init(area: CGRect, seed: UInt64, still: Bool = false, width: @escaping @Sendable (String) -> Float) {
+	public init(
+		area: CGRect, seed: UInt64, still: Bool = false, icons: Bool = true, size: Float = 1,
+		width: @escaping @Sendable (String) -> Float
+	) {
 		self.area = area
 		self.seed = seed
 		self.still = still
+		self.icons = icons
+		self.size = size
 		self.width = width
 	}
 }
@@ -58,6 +68,27 @@ public protocol LyricStyle: Sendable {
 
 extension LyricStyle {
 	public var lead: Double { 0 }
+}
+
+private let backdropHeight: Float = 0.29
+private let backdropOpacity: Float = 0.13
+private let backdropIn = 0.07
+private let backdropOut = 0.1
+
+/// The large icons to draw under `placed`: that of the sung word arrives, that of the word before leaves.
+public func backdrop(_ placed: [Placed], words: [Word], at time: Double, center: SIMD2<Float>) -> [Placed] {
+	guard let k = wordIndex(words, at: time) else { return [] }
+	let since = time - words[k].start
+	// the last of a word's icons is the one it is sung with
+	return [(k - 1, 1 - ramp(since, backdropOut)), (k, ramp(since, backdropIn))].compactMap { j, share in
+		guard share > 0, var icon = placed.last(where: { $0.id == j && $0.role == .icon }) else { return nil }
+		icon.role = .backdrop
+		icon.center = center
+		icon.height = backdropHeight
+		icon.opacity *= share * backdropOpacity
+		icon.bend = 0
+		return icon
+	}
 }
 
 // MARK: - what the styles share
@@ -115,7 +146,7 @@ struct Song: Sendable {
 			return floor
 		}
 		widths = words.map { .maximum(0.1, stage.width($0.text)) }
-		icons = words.map { iconFor($0.text) }
+		icons = words.map { stage.icons ? iconFor($0.text) : nil }
 		sides = words.indices.map { roll(stage.seed, $0, 1) < 0.5 ? -1 : 1 }
 	}
 

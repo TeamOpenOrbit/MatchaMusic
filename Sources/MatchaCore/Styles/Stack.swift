@@ -21,6 +21,8 @@ private let alone: Float = 0.9  // the first word grows by about a tenth when th
 public struct Stack: LyricStyle {
 	private let song: Song
 	private let area: CGRect
+	/// How much larger than usual the words are to be; 1 or less is left to the zoom of the picture.
+	private let size: Float
 	/// Ascender height of each word by how long it is sung.
 	private let sizes: [Float]
 	/// Sideways offset of each word, in screen heights.
@@ -29,6 +31,7 @@ public struct Stack: LyricStyle {
 	public init(_ words: [Word], on stage: Stage) {
 		song = Song(words, on: stage, gap: 1 / 3)
 		area = stage.area
+		size = max(stage.size, 1)
 		sizes = sungRatios(words).map { $0 < 0.7 ? small : $0 < 2 ? normal : large }
 		let width = Float(stage.area.width)
 		offsets = words.indices.map { i in
@@ -42,7 +45,7 @@ public struct Stack: LyricStyle {
 		if area.width <= 0 || area.height <= 0 { return [] }
 		let bottom = Float(area.maxY)
 		return song.layout(
-			at: time, rows: rows, duration: step, fade: fade, bend: 0,
+			at: time, rows: mostRows, duration: step, fade: fade, bend: 0,
 			// fast start, soft stop, no overshoot
 			ease: { 1 - pow(1 - Float(min(max($0 / step, 0), 1)), 3) },
 			settled: settled,
@@ -53,8 +56,11 @@ public struct Stack: LyricStyle {
 			})
 	}
 
+	/// A block that fills its area can only grow by holding fewer words.
+	private var mostRows: Int { size > 1 ? rows - 1 : rows }
+
 	private func settled(_ k: Int) -> [Spot] {
-		let words = max(song.floors[k], k - rows + 1)...k
+		let words = max(song.floors[k], k - mostRows + 1)...k
 		let width = Float(area.width)
 		let tall = words.map { i in
 			min(sizes[i], widest * (width - 2 * abs(offsets[i])) / song.groupWidth(i))
@@ -68,7 +74,8 @@ public struct Stack: LyricStyle {
 		}
 		let block = baselines[baselines.count - 1] + descent * tall[tall.count - 1]
 		// rows still missing count as normal ones, so that one word alone does not fill the area
-		var scale = Float(area.height) / (block + Float(rows - words.count) * advance * normal)
+		var scale = Float(area.height) / (block + Float(mostRows - words.count) * advance * normal)
+		scale *= min(size * Float(mostRows) / Float(rows), 1)
 		for (n, i) in words.enumerated() {
 			scale = min(scale, (width - 2 * abs(offsets[i])) / (song.groupWidth(i) * tall[n]))
 		}

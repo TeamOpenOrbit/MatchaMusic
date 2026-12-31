@@ -4,6 +4,8 @@ import MatchaCore
 /// An ordinary window that can take the whole display, with the stage's keys.
 class StageWindow: NSWindow {
 	let stage: StageView
+	/// Closes the settings panel; false when there was none to close.
+	var closePanel: () -> Bool = { false }
 
 	init(stage: StageView, frame: NSRect) {
 		self.stage = stage
@@ -34,18 +36,28 @@ class StageWindow: NSWindow {
 		case 48: stage.focusButton(backwards: event.modifierFlags.contains(.shift))
 		case 49: if !event.isARepeat { stage.playOrPause() }
 		case 3: if !event.isARepeat { toggleFullScreen(nil) }
-		case 53: stage.model.leave()
+		case 53: escape()
+		case 123, 124: stage.nudge(by: event.keyCode == 124 ? 1 : -1, onDevice: event.modifierFlags.contains(.shift))
 		default: super.keyDown(with: event)
 		}
 	}
 
 	// Esc also arrives this way, and would otherwise end full screen
-	override func cancelOperation(_ sender: Any?) { stage.model.leave() }
+	override func cancelOperation(_ sender: Any?) { escape() }
+
+	private func escape() {
+		if !closePanel() { stage.model.leave() }
+	}
 
 	override func performKeyEquivalent(with event: NSEvent) -> Bool {
 		if super.performKeyEquivalent(with: event) { return true }
-		guard event.modifierFlags.contains(.command), event.keyCode == 13 else { return false }
-		performClose(nil)
+		guard event.modifierFlags.contains(.command) else { return false }
+		switch event.keyCode {
+		case 13: performClose(nil)
+		// comma, as every Mac app opens its settings
+		case 43: stage.showPanel(nil)
+		default: return false
+		}
 		return true
 	}
 }
@@ -56,8 +68,14 @@ class StageWindow: NSWindow {
 	let model: StageModel
 	private let light: EdgeLight
 	private(set) var window: StageWindow?
+	private(set) var panel: LookPanel?
+	/// The words on the other displays that were chosen, by display.
+	private var others: [String: WordsWindow] = [:]
+	/// How the panel reaches the app's update check, once there is one.
+	var updates: LookPanel.Updates?
 	/// The person closed the window: it stays closed until the music starts anew, or they ask for it.
 	private var isDismissed = false
+	private var isStarted = false
 	private var awake: (any NSObjectProtocol)?
 
 	init(model: StageModel, light: EdgeLight) {
@@ -65,9 +83,17 @@ class StageWindow: NSWindow {
 		self.light = light
 	}
 
+	private var looks: LookStore { light.looks }
+
+	/// Calling it again does nothing.
 	func start() {
+		guard !isStarted else { return }
+		isStarted = true
+		looks.followOutput()
 		model.follow()
 		follow()
+		NotificationCenter.default.addObserver(
+			self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(systemChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
@@ -81,6 +107,41 @@ class StageWindow: NSWindow {
 		isDismissed = false
 		model.enter()
 		show(asked: true)
+	}
+
+	/// The settings, beside the stage, which opens for them: what they change is seen on it.
+	/// `activating` is off for a look at the app that must not take the keyboard.
+	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
+		if activating { open() } else { show(asked: false) }
+		guard let window else { return }
+		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates)
+		self.panel = panel
+		if let section { panel.content.section = section }
+		if !panel.isVisible {
+			place(panel, beside: window)
+			window.addChildWindow(panel, ordered: .above)
+		}
+		if activating { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+	}
+
+	/// False when it was not open.
+	@discardableResult
+	func closeLook() -> Bool {
+		guard let panel, panel.isVisible else { return false }
+		panel.close()
+		return true
+	}
+
+	private func place(_ panel: LookPanel, beside window: StageWindow) {
+		guard let screen = window.screen ?? NSScreen.screens.first else { return }
+		let stage = window.stage
+		var words: CGRect?
+		if stage.model.screen.isStage {
+			// where the words go when the song is sung, whether or not it is being sung now
+			let area = StageLayout(.lyrics, size: stage.bounds.size).lyrics
+			words = window.convertToScreen(stage.convert(area, to: nil))
+		}
+		panel.setFrame(StageLayout.panel(panel.frame.size, beside: window.frame, on: screen.visibleFrame, words: words), display: true)
 	}
 
 	/// Music that starts must not take the keyboard from someone who is typing. The stage never takes
@@ -98,6 +159,7 @@ class StageWindow: NSWindow {
 	}
 
 	private func apply() {
+		arrangeScreens()
 		switch model.state.playback {
 		case .closed, .denied, .stopped: isDismissed = false
 		default: break
@@ -108,6 +170,38 @@ class StageWindow: NSWindow {
 		keepAwake()
 	}
 
+	/// The stage shows the words when its display is among the chosen ones; the others get a window of
+	/// their own while the stage shows a song. Esc there leaves the stage, which takes them away.
+	private func arrangeScreens() {
+		let screens = NSScreen.screens
+		let choice = looks.look.lyricScreens
+		let home = window?.screen?.id ?? screens.first?.id
+		let wanted = chosenScreens(choice, of: screens.map(\.id), automatic: home.map { [$0] } ?? [])
+		window?.stage.isWordless = home.map { !wanted.contains($0) } ?? false
+		let elsewhere = model.screen.isStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
+		for (id, other) in others where !elsewhere.contains(id) {
+			other.close()
+			others[id] = nil
+		}
+		for screen in screens where elsewhere.contains(screen.id) {
+			if let other = others[screen.id] {
+				other.setFrame(screen.frame, display: true)
+				continue
+			}
+			// ordered once: doing it at every change would keep covering what is on that display
+			let other = WordsWindow(model: model, looks: looks)
+			others[screen.id] = other
+			other.setFrame(screen.frame, display: true)
+			if NSApp.isActive || mayComeForward { other.orderFrontRegardless() } else { other.orderBack(nil) }
+		}
+	}
+
+	private var mayComeForward: Bool {
+		Self.comesForward(
+			frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+			secondsSinceKey: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))
+	}
+
 	private func show(asked: Bool) {
 		let window = window ?? makeWindow()
 		// a regular app has a Dock icon, takes keys and can go full screen
@@ -115,15 +209,14 @@ class StageWindow: NSWindow {
 		if asked {
 			window.makeKeyAndOrderFront(nil)
 			NSApp.activate()
-		} else if Self.comesForward(
-			frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-			secondsSinceKey: CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown))
-		{
+		} else if mayComeForward {
 			window.orderFrontRegardless()
 		} else {
 			window.orderBack(nil)
 		}
 		model.isShown = true
+		arrangeScreens()
+		if asked { others.values.forEach { $0.orderFrontRegardless() } }
 		keepAwake()
 	}
 
@@ -135,13 +228,16 @@ class StageWindow: NSWindow {
 		// where the person put it last wins
 		made.setFrameAutosaveName("stage")
 		made.delegate = self
+		made.closePanel = { [weak self] in self?.closeLook() ?? false }
+		made.stage.showPanel = { [weak self] in self?.showLook($0) }
 		window = made
 		return made
 	}
 
 	private func keepAwake(closing: Bool = false) {
 		let playing = if case .playing = model.state.playback { true } else { false }
-		let wanted = playing && model.state.isOpen && !closing && !NSApp.isHidden && window?.isVisible == true
+		let wanted =
+			playing && looks.look.keepAwake ?? true && model.state.isOpen && !closing && !NSApp.isHidden && window?.isVisible == true
 		if wanted, awake == nil {
 			awake = ProcessInfo.processInfo.beginActivity(
 				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대에서 음악 재생 중")
@@ -154,6 +250,8 @@ class StageWindow: NSWindow {
 	func windowWillClose(_ notification: Notification) {
 		isDismissed = true
 		model.isShown = false
+		closeLook()
+		arrangeScreens()
 		keepAwake(closing: true)
 		NSApp.setActivationPolicy(.accessory)
 	}
@@ -162,6 +260,10 @@ class StageWindow: NSWindow {
 	func windowDidDeminiaturize(_ notification: Notification) { keepAwake() }
 	func windowDidEnterFullScreen(_ notification: Notification) { window?.stage.render() }
 	func windowDidExitFullScreen(_ notification: Notification) { window?.stage.render() }
+
+	func windowDidChangeScreen(_ notification: Notification) { arrangeScreens() }
+
+	@objc private func screensChanged(_ notification: Notification) { arrangeScreens() }
 
 	@objc private func hiddenChanged(_ notification: Notification) { keepAwake() }
 

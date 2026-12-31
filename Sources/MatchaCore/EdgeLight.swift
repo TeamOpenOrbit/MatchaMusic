@@ -103,8 +103,22 @@ public struct Ring: Equatable, Sendable {
 	static let half = 0.024
 	/// The thickness under the notch, the deepest anywhere.
 	public static let underNotch: Float = 0.044
+	/// The share of the ring the first of two colours takes, and how far the two blend into each other.
+	static let firstShare = 0.6
+	static let blend = 0.075
 
-	public init(laps: Double, breath: Double, time: Double, color: SIMD4<Float>) {
+	/// The thickness under the notch of this ring, and how far the soft part reaches, 1 being usual.
+	public var underNotch: Float
+	public var glow: Float
+
+	/// `color` alone is a band of the album's colour over nothing. With `second`, it and `color` go all
+	/// the way around as they are, and a black one leaves its part of the ring dark.
+	public init(
+		laps: Double, breath: Double, time: Double, color: SIMD4<Float>, second: SIMD3<Float>? = nil, thickness scale: Float = 1,
+		glow: Float = 1
+	) {
+		underNotch = Self.underNotch * scale
+		self.glow = glow
 		// light is as bright as its colour allows; a grey cover stays a little under white
 		let rgb = SIMD3(color.x, color.y, color.z)
 		let lit = rgb * min(1 / max(rgb.max(), 0.001), 1.5)
@@ -123,6 +137,19 @@ public struct Ring: Equatable, Sendable {
 		for i in 0..<Self.samples {
 			let place = Double(i) / Double(Self.samples)
 			let along = fraction(place - laps)
+			let wave =
+				0.24 * sin(2 * .pi * (7 * place - slow)) + 0.09 * sin(2 * .pi * (5 * place - fast) + 1.7)
+				+ swell * sin(2 * .pi * 3 * place)
+			if let second {
+				let h = Self.blend / 2
+				let turn =
+					smoothstep(Self.firstShare - h, Self.firstShare + h, along) - smoothstep(1 - h, 1 + h, along) + 1
+					- smoothstep(-h, h, along)
+				let mixed = rgb + (second - rgb) * Float(turn)
+				colors.append(SIMD4(mixed, mixed.max()) * color.w)
+				thickness.append(Float(Self.half * (1 + wave)) * scale)
+				continue
+			}
 			let weight = smoothstep(0, Self.fade, along) * smoothstep(0, Self.fade, Self.length - along)
 			let middle = smoothstep(0, 1, 1 - abs(along / Self.length - 0.5) * 2)
 			var tone = deep + (pale - deep) * Float(middle)
@@ -131,12 +158,9 @@ public struct Ring: Equatable, Sendable {
 			tone = SIMD3(pow(tone.x, power), pow(tone.y, power), pow(tone.z, power))
 			colors.append(SIMD4(tone, 1) * Float(weight) * color.w)
 
-			let wave =
-				0.24 * sin(2 * .pi * (7 * place - slow)) + 0.09 * sin(2 * .pi * (5 * place - fast) + 1.7)
-				+ swell * sin(2 * .pi * 3 * place)
 			// the band thins towards its tips as well as dimming
 			let taper = smoothstep(0, 2 * Self.fade, along) * smoothstep(0, 2 * Self.fade, Self.length - along)
-			thickness.append(Float(Self.half * (1 + wave) * (0.6 + 0.4 * taper)))
+			thickness.append(Float(Self.half * (1 + wave) * (0.6 + 0.4 * taper)) * scale)
 		}
 	}
 }

@@ -22,26 +22,52 @@ struct WordSprites: Sendable {
 /// Words are set in one size and scaled on the way to the pixels, so that what is measured is what is drawn.
 private let fontSize: CGFloat = 200
 
-private func letterFont() -> CTFont { NSFont.systemFont(ofSize: fontSize, weight: .bold) as CTFont }
+/// The bold of each system face the person can choose; a script it lacks comes from the system's own.
+func letterFont(_ face: Look.Face) -> CTFont {
+	let system = NSFont.systemFont(ofSize: fontSize, weight: .bold)
+	let font: NSFont? =
+		switch face {
+		case .system: system
+		case .rounded: system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: fontSize) }
+		case .serif: system.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: fontSize) }
+		case .helvetica: NSFont(name: "HelveticaNeue-Bold", size: fontSize)
+		case .avenir: NSFont(name: "AvenirNext-Bold", size: fontSize)
+		case .futura: NSFont(name: "Futura-Bold", size: fontSize)
+		case .didot: NSFont(name: "Didot-Bold", size: fontSize)
+		}
+	return (font ?? system) as CTFont
+}
 
-/// The height of an h in font units.
-private let ascender: CGFloat = {
-	var letter: [UniChar] = [UniChar(UInt8(ascii: "h"))]
-	var glyph: [CGGlyph] = [0]
-	CTFontGetGlyphsForCharacters(letterFont(), &letter, &glyph, 1)
-	return CTFontGetBoundingRectsForGlyphs(letterFont(), .horizontal, &glyph, nil, 1).height
-}()
+/// A face and the height of its h in font units, which every word is scaled by.
+private struct Lettering {
+	let font: CTFont
+	let ascender: CGFloat
 
-private func typeset(_ text: String) -> CTLine {
-	CTLineCreateWithAttributedString(
-		NSAttributedString(
-			string: text,
-			attributes: [.font: letterFont(), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]))
+	init(_ face: Look.Face) {
+		let font = letterFont(face)
+		var letter: [UniChar] = [UniChar(UInt8(ascii: "h"))]
+		var glyph: [CGGlyph] = [0]
+		CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1)
+		self.font = font
+		ascender = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &glyph, nil, 1).height
+	}
+
+	func typeset(_ text: String) -> CTLine {
+		CTLineCreateWithAttributedString(
+			NSAttributedString(
+				string: text,
+				attributes: [.font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]))
+	}
+
+	func width(_ text: String) -> Float { Float(CTLineGetTypographicBounds(typeset(text), nil, nil, nil) / ascender) }
 }
 
 /// The width of a word drawn so that an h is 1 tall.
-@Sendable func wordWidth(_ text: String) -> Float {
-	Float(CTLineGetTypographicBounds(typeset(text), nil, nil, nil) / ascender)
+@Sendable func wordWidth(_ text: String) -> Float { Lettering(.system).width(text) }
+
+/// The same for another face.
+func wordWidth(in face: Look.Face) -> @Sendable (String) -> Float {
+	{ Lettering(face).width($0) }
 }
 
 /// Turns words into textures. Safe on any thread.
@@ -55,6 +81,7 @@ struct WordRaster: Sendable {
 	/// nil for words that never stand on a box.
 	let shape: BoxShape?
 	let roundness: CGFloat
+	var face = Look.Face.system
 
 	/// `height` is the word height in pixels at its largest.
 	func sprites(_ text: String, icon: String?, height: CGFloat) -> WordSprites {
@@ -66,7 +93,9 @@ struct WordRaster: Sendable {
 	}
 
 	private func word(_ text: String, height: CGFloat, into sprites: inout WordSprites) {
-		let line = typeset(text)
+		let lettering = Lettering(face)
+		let ascender = lettering.ascender
+		let line = lettering.typeset(text)
 		var up: CGFloat = 0
 		var down: CGFloat = 0
 		let advance = CGFloat(CTLineGetTypographicBounds(line, &up, &down, nil))
@@ -94,15 +123,16 @@ struct WordRaster: Sendable {
 			}
 		}
 		if colored.contains(false) {
-			sprites.letters = sprite(frame, advance: advance, scale: scale, color: false) { draw($0, emoji: false) }
+			sprites.letters = sprite(frame, advance: advance, ascender: ascender, scale: scale, color: false) { draw($0, emoji: false) }
 		}
 		if colored.contains(true) {
-			sprites.emoji = sprite(frame, advance: advance, scale: scale, color: true) { draw($0, emoji: true) }
+			sprites.emoji = sprite(frame, advance: advance, ascender: ascender, scale: scale, color: true) { draw($0, emoji: true) }
 		}
 		guard let shape else { return }
-		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize)
+		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize, roundness: roundness)
 		sprites.box = sprite(
-			box, advance: advance, scale: fit(box.size, scale: scale.value, pad: 2, pixels: Self.pixels), color: false
+			box, advance: advance, ascender: ascender,
+			scale: fit(box.size, scale: scale.value, pad: 2, pixels: Self.pixels), color: false
 		) { shape.fill($0, in: box, em: fontSize, roundness: roundness) }
 	}
 
@@ -123,7 +153,9 @@ struct WordRaster: Sendable {
 	}
 
 	/// Draws `frame`, in font units from the baseline, into a texture placed around a word `advance` wide.
-	private func sprite(_ frame: CGRect, advance: CGFloat, scale: Scale, color: Bool, draw: (CGContext) -> Void) -> Sprite? {
+	private func sprite(
+		_ frame: CGRect, advance: CGFloat, ascender: CGFloat, scale: Scale, color: Bool, draw: (CGContext) -> Void
+	) -> Sprite? {
 		let width = Int((frame.width * scale.value + 2 * scale.pad).rounded(.up))
 		let height = Int((frame.height * scale.value + 2 * scale.pad).rounded(.up))
 		let info = color ? CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue : 0

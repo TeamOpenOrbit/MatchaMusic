@@ -196,17 +196,17 @@ private final class Quiet: Player {
 @MainActor @Test func eachScreenHasItsButtons() {
 	let (_, view, stage) = window()
 	show(view, .closed)
-	#expect(shownControls(view) == [.light, .fullScreen, .action])
+	#expect(shownControls(view) == [.light, .style, .settings, .fullScreen, .action])
 	show(view, .denied)
-	#expect(shownControls(view) == [.light, .fullScreen, .action])
+	#expect(shownControls(view) == [.light, .style, .settings, .fullScreen, .action])
 	show(view, .stopped)
-	#expect(shownControls(view) == [.play, .playlists, .light, .fullScreen])
+	#expect(shownControls(view) == [.play, .playlists, .light, .style, .settings, .fullScreen])
 	#expect(view.title.stringValue == "재생 중인 곡이 없습니다")
 	show(view, playing(song("A")))
-	#expect(shownControls(view) == [.back, .previous, .play, .next, .forward, .playlists, .light, .fullScreen])
+	#expect(shownControls(view) == [.back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .fullScreen])
 	stage.leave()
 	view.render()
-	#expect(shownControls(view) == [.cover, .back, .previous, .play, .next, .forward, .playlists, .light, .fullScreen])
+	#expect(shownControls(view) == [.cover, .back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .fullScreen])
 }
 
 @MainActor @Test func theButtonsAndKeysReachThePlayer() async {
@@ -278,8 +278,10 @@ private final class Quiet: Player {
 	show(view, playing(song("A")))
 	stage.leave()
 	view.render()
-	let names = ["무대로 돌아가기", "15초 뒤로", "이전 곡", "일시정지", "다음 곡", "15초 앞으로", "플레이리스트", "테두리 빛 끄기", "전체 화면"]
-	#expect(tabbed(window, times: 10) == names + [names[0]])
+	let names = [
+		"무대로 돌아가기", "15초 뒤로", "이전 곡", "일시정지", "다음 곡", "15초 앞으로", "플레이리스트", "테두리 빛 끄기", "가사 스타일", "설정", "전체 화면",
+	]
+	#expect(tabbed(window, times: 12) == names + [names[0]])
 	press(window, 48, "\t", modifiers: .shift)
 	#expect((window.firstResponder as? StageButton)?.control == .fullScreen, "Shift-Tab goes back")
 	window.makeFirstResponder(nil)
@@ -289,7 +291,7 @@ private final class Quiet: Player {
 	#expect(await player.commands(1) == [.next], "Space presses the button that has the keyboard, not play")
 
 	show(view, .closed)
-	#expect(tabbed(window, times: 3).sorted() == ["음악 앱 열기", "전체 화면", "테두리 빛 끄기"].sorted())
+	#expect(tabbed(window, times: 5).sorted() == ["가사 스타일", "설정", "음악 앱 열기", "전체 화면", "테두리 빛 끄기"].sorted())
 }
 
 /// Role and name of everything VoiceOver finds, in order.
