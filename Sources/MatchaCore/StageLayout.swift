@@ -12,6 +12,9 @@ public struct StageLayout: Equatable, Sendable {
 	public var mark = CGRect.null
 	public var title = CGRect.null
 	public var artist = CGRect.null
+	/// The date and the digits of the clock scene.
+	public var date = CGRect.null
+	public var clock = CGRect.null
 	/// Point sizes of the two texts.
 	public var titleSize: CGFloat = 0
 	public var artistSize: CGFloat = 0
@@ -81,6 +84,13 @@ public struct StageLayout: Equatable, Sendable {
 				transport = CGPoint(x: w / 2, y: 0.885 * h)
 				tools = CGPoint(x: w / 2, y: 0.956 * h)
 			}
+		case .clock:
+			date = band(0.8 * w, top: 0.12 * h - 0.018 * unit, height: 0.036 * unit)
+			// the height of the digits
+			clock = band(0.9 * w, top: 0.15 * h, height: 0.1 * h)
+			lyrics = band(min(0.86 * w, 1.15 * h), top: 0.29 * h, height: 0.5 * h)
+			transport = CGPoint(x: w / 2, y: 0.885 * h)
+			tools = CGPoint(x: w / 2, y: 0.956 * h)
 		case .closed, .denied:
 			titleSize = 0.028 * unit
 			artistSize = 0.018 * unit

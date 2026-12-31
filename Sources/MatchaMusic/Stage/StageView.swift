@@ -9,6 +9,7 @@ import MatchaCore
 	let model: StageModel
 	private let light: EdgeLight
 	let art = ArtworkView()
+	let clock = ClockView()
 	let lyrics = LyricArea()
 	private let mark = NSImageView()
 	let title = NSTextField(wrappingLabelWithString: "")
@@ -49,7 +50,8 @@ import MatchaCore
 		hint.textColor = .white
 		hint.font = .systemFont(ofSize: 15, weight: .semibold)
 		hint.alphaValue = 0
-		for view in [art, lyrics, mark, title, artist, hint] { addSubview(view) }
+		clock.alphaValue = 0
+		for view in [art, clock, lyrics, mark, title, artist, hint] { addSubview(view) }
 		for control in Control.allCases {
 			let button = StageButton(control)
 			button.target = self
@@ -96,38 +98,46 @@ import MatchaCore
 
 		let layout = StageLayout(next, size: bounds.size, fills: cover?.fills == true)
 		let changed = previous != nil && previous != next
+		let isClockChange = changed && (previous == .clock) != (next == .clock)
 		if changed {
 			// the keyboard does not stay on a button of the screen that went away
 			window?.makeFirstResponder(nil)
-			wake()
+			// the clock starts with nothing but itself
+			if next == .clock { hideControls() } else { wake() }
 		}
 		// the start screen and the stage change through black; the two stage layouts move into each other
 		let entersOrLeaves = changed && (previous == .start && next.isStage || next == .start && previous?.isStage == true)
-		let move = changed && previous?.isStage == true && next.isStage && !reduceMotion && !resized ? 0.6 : 0
+		let isStageMove = changed && previous?.isStage == true && next.isStage && !resized
+		// in and out of the clock is quick, and with reduce motion a crossfade without the shrinking
+		let move = !isStageMove ? 0 : isClockChange ? 0.2 : reduceMotion ? 0 : 0.6
 		let fade = changed && !resized ? (move > 0 ? move : 0.3) : 0
 
 		// not in layout(): this can run first, and the pictures measure themselves by it
 		art.frame = bounds
-		art.show(cover, layout: layout, screen: next, over: move)
+		art.show(cover, layout: layout, screen: next, over: move, shrinks: !reduceMotion)
 		if entersOrLeaves { art.arrive(over: 0.3, scaled: !reduceMotion) }
-		art.drift(next.isStage && isPlaying, allowed: next.isStage && !reduceMotion)
+		// the clock holds the cover where it is, so that it does not jump while it fades
+		art.drift(next.isStage && next != .clock && isPlaying, allowed: next.isStage && !reduceMotion)
+		showClock(next, layout: layout, changed: isClockChange && !resized)
 
 		showTexts(next, playback: playback, layout: layout)
-		showButtons(next, playback: playback, layout: layout, isLightOn: isLightOn, over: move)
+		showButtons(next, playback: playback, layout: layout, isLightOn: isLightOn, over: reduceMotion ? 0 : move)
 
 		lyrics.frame = bounds
-		if next == .lyrics, case .words(let words) = model.lyrics, let playback, let track {
+		let isSung = model.isSinging && !isWordless
+		if isSung, case .words(let words) = model.lyrics, let playback, let track {
 			let height = bounds.height
 			lyrics.show(
 				LyricSong(words, of: track),
 				playback: playback, colors: cover?.colors ?? titleColors(track.title),
 				area: layout.lyrics.applying(CGAffineTransform(scaleX: 1 / height, y: 1 / height)), look: look, offset: offset)
 		}
-		lyrics.isHidden = next != .lyrics
+		lyrics.isHidden = !isSung
 		dim()
 
 		if fade > 0 {
-			let faded: [NSView] = [lyrics, mark, title, artist] + (entersOrLeaves ? transport : [])
+			// the words go on without a break into and out of the clock
+			let faded: [NSView] = (isClockChange ? [] : [lyrics]) + [mark, title, artist] + (entersOrLeaves ? transport : [])
 			for view in faded where !view.isHidden {
 				let appear = CAKeyframeAnimation(keyPath: "opacity")
 				appear.values = [0, 0, view.alphaValue]
@@ -135,6 +145,22 @@ import MatchaCore
 				appear.duration = fade
 				view.layer?.add(appear, forKey: "appear")
 			}
+		}
+	}
+
+	private func showClock(_ screen: StageScreen, layout: StageLayout, changed: Bool) {
+		let isShown = screen == .clock
+		clock.frame = bounds
+		clock.reduceMotion = reduceMotion
+		if isShown { (clock.dayBox, clock.timeBox) = (layout.date, layout.clock) }
+		clock.isRunning = isShown
+		clock.alphaValue = isShown ? 1 : 0
+		if changed {
+			let fade = CABasicAnimation(keyPath: "opacity")
+			fade.fromValue = isShown ? 0 : 1
+			fade.toValue = clock.alphaValue
+			fade.duration = 0.2
+			clock.layer?.add(fade, forKey: "appear")
 		}
 	}
 
@@ -228,7 +254,8 @@ import MatchaCore
 		let isStopped = playback == .stopped
 		let pill = screen == .start && !isPlaying
 
-		if let middle = layout.transport, playback != nil {
+		// the clock stays without music, and then has nothing to control
+		if let middle = layout.transport, playback != nil, playback != .closed, playback != .denied {
 			let row: [(Control, CGSize)] =
 				[(.back, round), (.previous, round), (.play, pill ? CGSize(width: playSize.height * 2.3, height: playSize.height) : playSize), (.next, round), (.forward, round)]
 				.filter { !isStopped || $0.0 == .play }
@@ -236,7 +263,7 @@ import MatchaCore
 		}
 		if let middle = layout.tools ?? (screen == .closed || screen == .denied ? CGPoint(x: bounds.midX, y: bounds.height * 0.93) : nil) {
 			let row = Control.allCases.filter {
-				[.light, .style, .settings, .fullScreen].contains($0) || $0 == .playlists && (playback?.track != nil || isStopped)
+				[.light, .style, .settings, .clock, .fullScreen].contains($0) || $0 == .playlists && (playback?.track != nil || isStopped)
 			}
 			for (control, frame) in zip(row, layout.row(row.map { _ in round }, at: middle)) { frames[control] = frame }
 		}
@@ -257,6 +284,7 @@ import MatchaCore
 		buttons[.light]?.show(isLightOn ? "lightbulb.fill" : "lightbulb.slash", name: isLightOn ? "테두리 빛 끄기" : "테두리 빛 켜기")
 		buttons[.style]?.show("textformat", name: "가사 스타일")
 		buttons[.settings]?.show("gearshape.fill", name: "설정")
+		buttons[.clock]?.show(screen == .clock ? "clock.fill" : "clock", name: screen == .clock ? "시계 장면 끝내기" : "시계 장면")
 		buttons[.fullScreen]?.show(
 			isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
 			name: isFull ? "전체 화면 끝내기" : "전체 화면")
@@ -312,6 +340,12 @@ import MatchaCore
 		}
 	}
 
+	private func hideControls() {
+		rest?.invalidate()
+		isResting = true
+		if window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
+	}
+
 	func settle() {
 		// a button that has the keyboard stays visible
 		guard screen?.isStage == true, !(window?.firstResponder is StageButton) else { return }
@@ -358,6 +392,7 @@ import MatchaCore
 		case .light: light.isOn.toggle()
 		case .style: showPanel(.words)
 		case .settings: showPanel(nil)
+		case .clock: model.toggleClock()
 		case .fullScreen: window?.toggleFullScreen(nil)
 		case .action:
 			if screen == .denied { openSettings() } else { model.send(.open) }

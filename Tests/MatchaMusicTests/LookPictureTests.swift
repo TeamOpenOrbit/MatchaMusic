@@ -95,25 +95,33 @@ private let demo = DemoPlayer.songs[0].track
 
 /// The stage as it looks at a moment of the demo song, light and words included.
 @MainActor private func stagePicture(
-	_ looks: LookStore, light lit: Bool = true, size: NSSize = stageSize, panel: LookPanel? = nil, at position: Double = 31
+	_ looks: LookStore, light lit: Bool = true, size: NSSize = stageSize, panel: LookPanel? = nil, at position: Double = 31,
+	song: DemoPlayer.Song = DemoPlayer.songs[0], clock: Bool = false
 ) async throws -> NSBitmapImageRep {
-	let player = FakePlayer(covers: [demo.id: try #require(DemoPlayer.cover(of: DemoPlayer.songs[0]))])
+	let demo = song.track
+	let player = FakePlayer(covers: [demo.id: try #require(DemoPlayer.cover(of: song))])
 	let model = StageModel(player: player, lyrics: { DemoPlayer.lines(for: $0) })
 	let light = EdgeLight(player: player, looks: looks)
 	let view = StageView(model: model, light: light)
 	view.reduceMotion = true
+	// Thursday 31 December 2026, 21:41
+	view.clock.now = { Date(timeIntervalSince1970: 1_798_720_860) }
+	view.clock.timeZone = TimeZone(identifier: "Asia/Seoul")!
 	let window = StageWindow(stage: view, frame: NSRect(origin: .zero, size: size))
 	window.setContentSize(size)
 	view.frame = NSRect(origin: .zero, size: size)
 	model.isShown = true
 	model.update(.paused(demo, at: position))
 	model.enter()
+	if clock { model.toggleClock() }
 	light.update(.playing(demo, position: position, readAt: .now))
 	await wait { model.cover?.id == demo.id && model.lyrics != .loading && light.fade.target.x > 0.7 }
 	view.render()
 	// paused dims the stage; the pictures are of it playing
 	model.update(.playing(demo, position: position, readAt: .now))
 	view.render()
+	// the clock as it stands, with the buttons gone
+	if clock { view.settle() }
 	let image = try bitmap(of: view, ground: .black)
 	if let words = view.lyrics.view, !view.lyrics.isHidden {
 		words.setFrameSize(words.frame.size)
@@ -285,4 +293,63 @@ private let demo = DemoPlayer.songs[0].track
 		try draw(view, at: 31.05, over: alone, into: image)
 	}
 	try save(image, "words-alone")
+}
+
+/// Tiles of the same size, left to right and top to bottom.
+@MainActor private func strip(_ images: [CGImage], columns: Int, _ name: String) throws {
+	let (w, h) = (images[0].width, images[0].height)
+	let rows = (images.count + columns - 1) / columns
+	let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+	let context = try #require(
+		CGContext(
+			data: nil, width: w * columns, height: h * rows, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+			bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+	context.setFillColor(gray: 0.3, alpha: 1)
+	context.fill(CGRect(x: 0, y: 0, width: w * columns, height: h * rows))
+	for (i, image) in images.enumerated() {
+		context.draw(image, in: CGRect(x: i % columns * w, y: (rows - 1 - i / columns) * h, width: w - 4, height: h - 4))
+	}
+	let image = try #require(context.makeImage())
+	try save(NSBitmapImageRep(cgImage: image), name)
+}
+
+/// The clock scene in four shapes and the change of a minute:
+///   MATCHA_PICTURES=<folder> swift test --filter clockPictures
+@MainActor @Test(.enabled(if: folder != nil)) func clockPictures() async throws {
+	try FileManager.default.createDirectory(atPath: folder!, withIntermediateDirectories: true)
+	_ = NSApplication.shared
+	let looks = LookStore(defaults: scratchSuite("clockPictures"))
+	let shapes = [
+		("16x10", NSSize(width: 1600, height: 1000)), ("16x9", NSSize(width: 1600, height: 900)),
+		("21x9", NSSize(width: 1680, height: 720)), ("portrait", NSSize(width: 900, height: 1600)),
+		("smallest", NSSize(width: 800, height: 560)),
+	]
+	for (shape, size) in shapes {
+		for (language, song, position) in [("en", DemoPlayer.songs[0], 17.5), ("ko", DemoPlayer.songs[1], 25.0)] {
+			let image = try await stagePicture(looks, size: size, at: position, song: song, clock: true)
+			try save(image, "clock-\(language)-\(shape)")
+		}
+	}
+
+	for (name, still) in [("minute-wipe", false), ("minute-reduced", true)] {
+		let clock = ClockView()
+		clock.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
+		let layout = StageLayout(.clock, size: clock.frame.size)
+		(clock.dayBox, clock.timeBox, clock.reduceMotion) = (layout.date, layout.clock, still)
+		clock.timeZone = TimeZone(identifier: "Asia/Seoul")!
+		var now = Date(timeIntervalSince1970: 1_798_720_860)
+		clock.now = { now }
+		clock.isRunning = true
+		now += 60
+		clock.tick()
+		var frames: [CGImage] = []
+		for step in 0...7 {
+			clock.progress = CGFloat(step) / 7
+			let image = try bitmap(of: clock, ground: .black)
+			frames.append(try #require(image.cgImage?.cropping(to: CGRect(x: 320, y: 0, width: 640, height: 260))))
+		}
+		try strip(frames, columns: 4, name)
+		clock.isRunning = false
+	}
+
 }

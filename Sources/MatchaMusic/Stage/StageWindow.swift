@@ -36,6 +36,7 @@ class StageWindow: NSWindow {
 		case 48: stage.focusButton(backwards: event.modifierFlags.contains(.shift))
 		case 49: if !event.isARepeat { stage.playOrPause() }
 		case 3: if !event.isARepeat { toggleFullScreen(nil) }
+		case 8: if !event.isARepeat { stage.model.toggleClock() }
 		case 53: escape()
 		case 123, 124: stage.nudge(by: event.keyCode == 124 ? 1 : -1, onDevice: event.modifierFlags.contains(.shift))
 		default: super.keyDown(with: event)
@@ -138,7 +139,7 @@ class StageWindow: NSWindow {
 		var words: CGRect?
 		if stage.model.screen.isStage {
 			// where the words go when the song is sung, whether or not it is being sung now
-			let area = StageLayout(.lyrics, size: stage.bounds.size).lyrics
+			let area = StageLayout(stage.model.screen == .clock ? .clock : .lyrics, size: stage.bounds.size).lyrics
 			words = window.convertToScreen(stage.convert(area, to: nil))
 		}
 		panel.setFrame(StageLayout.panel(panel.frame.size, beside: window.frame, on: screen.visibleFrame, words: words), display: true)
@@ -178,7 +179,9 @@ class StageWindow: NSWindow {
 		let home = window?.screen?.id ?? screens.first?.id
 		let wanted = chosenScreens(choice, of: screens.map(\.id), automatic: home.map { [$0] } ?? [])
 		window?.stage.isWordless = home.map { !wanted.contains($0) } ?? false
-		let elsewhere = model.screen.isStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
+		// a clock without music has no words for another display to show
+		let hasStage = model.screen.isStage && model.state.isOpen
+		let elsewhere = hasStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
 		for (id, other) in others where !elsewhere.contains(id) {
 			other.close()
 			others[id] = nil

@@ -18,7 +18,11 @@ import MatchaCore
 		// a long word is as wide as its room: a larger size needs more of it, and the room is to the right
 		var area = area
 		if let size = look.size, size > 1, bounds.height > 0 {
-			area.size.width = max(area.width, min(area.width * size, Self.edge * bounds.width / bounds.height - area.minX))
+			let aspect = bounds.width / bounds.height
+			// words in the middle stay there, as in the clock scene
+			let isCentred = abs(area.midX - aspect / 2) < 0.001
+			area.size.width = max(area.width, min(area.width * size, Self.edge * aspect - area.minX))
+			if isCentred { area.origin.x = (aspect - area.width) / 2 }
 		}
 		var isNews = playback != self.playback || offset != self.offset
 		(self.playback, self.offset) = (playback, offset)
