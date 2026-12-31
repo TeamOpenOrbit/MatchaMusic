@@ -306,7 +306,9 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	panel.content.section = .words
 	panel.content.layoutSubtreeIfNeeded()
 	#expect(!cards[0].preview.isHidden)
-	#expect(cards.contains { $0.preview.isHidden } == false || cards.last!.preview.isHidden, "what is scrolled away is hidden")
+	let scrolled = cards[0].enclosingScrollView!.contentView
+	scrolled.scroll(to: NSPoint(x: 0, y: 700))
+	#expect(cards[0].preview.isHidden, "what is scrolled away is hidden")
 }
 
 @MainActor private func drawn(_ view: LyricView, at clock: Double) async -> [Placed] {
