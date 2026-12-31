@@ -73,12 +73,13 @@ private final class LaunchedWithALook: UserDefaults, @unchecked Sendable {
 }
 
 @Test func aLaunchArgumentIsNotMadePermanent() {
-	let defaults = LaunchedWithALook(suiteName: "MatchaCoreTests.argument")!
-	defaults.removePersistentDomain(forName: "MatchaCoreTests.argument")
+	let name = "MatchaCoreTests.argument"
+	let defaults = LaunchedWithALook(suiteName: name)!
+	defaults.removePersistentDomain(forName: name)
 	var look = Look()
 	(look.light, look.glow) = (false, 1.5)
 	look.save(to: defaults)
-	#expect(stored(defaults, "argument").isEmpty)
+	#expect((defaults.persistentDomain(forName: name) ?? [:]).isEmpty)
 }
 
 @Test func aBrokenLightOrFrameRateReadsAsAutomatic() {

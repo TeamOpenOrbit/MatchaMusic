@@ -105,7 +105,7 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aLaterLaunchStartsThePlayerOnce() async {
 	let player = AskedPlayer()
-	let defaults = scratch("later")
+	let defaults = scratchSuite("welcome.later")
 	defaults.set(true, forKey: WelcomeModel.key)
 	let light = EdgeLight(player: player, defaults: defaults)
 	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: false, defaults: defaults)
