@@ -42,13 +42,6 @@ private let berry = DemoPlayer.songs[0].track
 
 private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." })
 
-@MainActor private func key(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
-}
-
 @MainActor private func spoken(_ control: NSControl) -> String {
 	control.accessibilityLabel() ?? control.cell?.accessibilityLabel() ?? ""
 }
@@ -262,13 +255,13 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 		#expect(stops.first === panel.content.sections && stops.last === panel.content.reset, "\(section)")
 		_ = panel.makeFirstResponder(nil)
 		let reached = stops.indices.map { _ -> NSResponder? in
-			key(panel, 48, "\t")
+			press(panel, 48, "\t")
 			return panel.firstResponder
 		}
 		#expect(zip(reached, stops).allSatisfy { $0 === $1 }, "\(section)")
-		key(panel, 48, "\t")
+		press(panel, 48, "\t")
 		#expect(panel.firstResponder === stops.first, "and around")
-		key(panel, 48, "\t", modifiers: .shift)
+		press(panel, 48, "\t", modifiers: .shift)
 		#expect(panel.firstResponder === stops.last)
 	}
 }
@@ -280,23 +273,23 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 		_ = panel.makeFirstResponder(found)
 	}
 	try focus("테두리 빛")
-	key(panel, 49, " ")
+	press(panel, 49, " ")
 	#expect(looks.look.light == false)
 	try focus("굵기")
-	key(panel, 124)
-	key(panel, 124)
+	press(panel, 124)
+	press(panel, 124)
 	#expect(looks.look.thickness == 1.1)
 	try focus("움직임")
-	key(panel, 124)
+	press(panel, 124)
 	#expect(looks.look.motion == .slow)
 	try focus("색")
-	key(panel, 125)
+	press(panel, 125)
 	#expect(looks.look.lightColors == .two)
 	try focus("번개")
-	key(panel, 49, " ")
+	press(panel, 49, " ")
 	#expect(looks.look.shape == .bolt)
 	try focus("이 곡 가사 시간")
-	key(panel, 126)
+	press(panel, 126)
 	#expect(looks.look.songOffsets.values.first == 1)
 }
 
@@ -365,9 +358,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	let (panel, _, _) = lookPanel("close")
 	let parent = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
 	parent.addChildWindow(panel, ordered: .above)
-	let closing = NSEvent.keyEvent(
-		with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: panel.windowNumber, context: nil,
-		characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+	let closing = keyDown(panel, 13, "w", modifiers: .command)
 	#expect(panel.performKeyEquivalent(with: closing))
 	#expect(panel.parent == nil && !panel.isVisible)
 }

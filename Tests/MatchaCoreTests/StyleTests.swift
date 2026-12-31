@@ -34,17 +34,6 @@ private let madeUp = song([
 	("君の", 0.28, 0), ("声が", 0.55, 0), ("Again", 0.4, 7), ("we", 0.3, 0), ("dance", 0.7, 0), ("home", 0.05, 0),
 ])
 
-private struct Dice: RandomNumberGenerator {
-	var state: UInt64
-	mutating func next() -> UInt64 {
-		state &+= 0x9E37_79B9_7F4A_7C15
-		var x = state
-		x = (x ^ (x >> 30)) &* 0xBF58_476D_1CE4_E5B9
-		x = (x ^ (x >> 27)) &* 0x94D0_49BB_1331_11EB
-		return x ^ (x >> 31)
-	}
-}
-
 private func randomSong(_ seed: UInt64) -> [Word] {
 	var dice = Dice(state: seed)
 	let pool = ["a", "so", "love", "rain", "everything", "바람", "지나간다", "ゆめ", "ひかりの", String(repeating: "w", count: 60)]

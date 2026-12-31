@@ -72,10 +72,6 @@ private func playing(_ track: Track, at position: Double = 0) -> Playback {
 	return made
 }
 
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
 @MainActor private func words(_ lyrics: Lyrics) -> [String] {
 	if case .words(let words) = lyrics { words.map(\.text) } else { [] }
 }
@@ -154,15 +150,7 @@ private final class CountingWindow: StageWindow {
 	override func toggleFullScreen(_ sender: Any?) { fullScreen += 1 }
 }
 
-private final class Quiet: Player {
-	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
-	func start() async {}
-	func artwork(of id: String) async -> Data? { nil }
-	func playlists() async -> [Playlist] { [] }
-	func send(_ command: Command) async {}
-}
-
-@MainActor private func scratchLight() -> EdgeLight { EdgeLight(player: Quiet(), defaults: scratchSuite("stage")) }
+@MainActor private func scratchLight() -> EdgeLight { EdgeLight(player: FakePlayer(), defaults: scratchSuite("stage")) }
 
 /// A stage in a window that is never put on a display.
 @MainActor private func window(
@@ -179,13 +167,6 @@ private final class Quiet: Player {
 @MainActor private func show(_ view: StageView, _ playback: Playback) {
 	view.model.update(playback)
 	view.render()
-}
-
-@MainActor private func press(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
 }
 
 @MainActor private func shownControls(_ view: StageView) -> [Control] {
@@ -359,7 +340,7 @@ private final class Quiet: Player {
 @MainActor @Test(.timeLimit(.minutes(1))) func nudgingTheWordsAcrossALayoutChangeMovesTheStageToo() async {
 	_ = NSApplication.shared
 	let stage = model { _ in line("late", 10) }
-	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("nudgeAcross")))
+	let view = StageView(model: stage, light: EdgeLight(player: FakePlayer(), defaults: scratchSuite("nudgeAcross")))
 	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
 	view.layoutSubtreeIfNeeded()
 	// the cover steps aside at 9.35 s into the song: a moment short of that, and paused
@@ -381,7 +362,7 @@ private final class Quiet: Player {
 @MainActor @Test(.timeLimit(.minutes(1))) func theKeyboardStaysOnAButtonThatIsStillThere() async {
 	_ = NSApplication.shared
 	let stage = model { _ in line("late", 10) }
-	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("focus")))
+	let view = StageView(model: stage, light: EdgeLight(player: FakePlayer(), defaults: scratchSuite("focus")))
 	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
 	view.layoutSubtreeIfNeeded()
 	stage.update(playing(song("A"), at: 1))

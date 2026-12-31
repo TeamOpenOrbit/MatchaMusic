@@ -22,10 +22,6 @@ private final class AskedPlayer: Player {
 
 private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", album: "Demo", genre: "Pop", duration: 60)
 
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
 @MainActor @Test(.timeLimit(.minutes(1))) func theFirstRunGoesThroughEveryStateAndAsksOnlyWhenTold() async {
 	let player = AskedPlayer()
 	let defaults = scratchSuite("welcome.states")

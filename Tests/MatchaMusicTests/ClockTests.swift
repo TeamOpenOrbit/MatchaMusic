@@ -25,13 +25,6 @@ private let track = DemoPlayer.songs[0].track
 	return (window, view, model)
 }
 
-@MainActor private func press(_ window: NSWindow, _ code: UInt16, _ characters: String) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
-}
-
 @MainActor @Test(.timeLimit(.minutes(1))) func theWordsGoOnIntoTheClockAndBack() async throws {
 	let (window, view, model) = try await stage(at: 10)
 	let words = try #require(view.lyrics.view)

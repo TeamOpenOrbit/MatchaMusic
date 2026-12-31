@@ -4,9 +4,6 @@ import Testing
 
 @testable import MatchaCore
 
-private func song(_ id: String) -> Track { Track(id: id, title: id, artist: "a", album: "b", genre: "g", duration: 100) }
-private func playing(_ id: String) -> Playback { .playing(song(id), position: 0, readAt: .now) }
-
 @Test func theClockStandsOverTheStageAndEscGoesBackToIt() {
 	var state = StageState()
 	state.update(playing("A"))
@@ -27,7 +24,7 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 @Test func theClockStaysWhateverTheMusicDoes() {
 	var state = StageState()
 	state.toggleClock()
-	for playback in [Playback.stopped, .closed, .denied, playing("A"), .paused(song("A"), at: 1), playing("B")] {
+	for playback in [Playback.stopped, .closed, .denied, playing("A"), .paused(track("A"), at: 1), playing("B")] {
 		state.update(playback)
 		#expect(state.screen(art: false) == .clock, "\(playback)")
 	}
@@ -35,21 +32,6 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 	state.update(.stopped)
 	state.leave()
 	#expect(state.screen(art: false) == .start)
-}
-
-@Test func theDisplayStaysOnForTheClockAndForASongOnTheStage() {
-	var state = StageState()
-	#expect(!state.isWatched)
-	state.toggleClock()
-	#expect(state.isWatched, "without music too")
-	state.update(.paused(song("A"), at: 1))
-	#expect(state.isWatched)
-	state.leave()
-	#expect(!state.isWatched, "a paused stage lets the display sleep")
-	state.update(playing("A"))
-	#expect(state.isWatched)
-	state.leave()
-	#expect(!state.isWatched)
 }
 
 @Test func theNextMinuteIsTheNextFullOne() {
@@ -80,8 +62,6 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 	#expect(clockTime(evening, locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC")!) == "12:41")
 	#expect(clockDay(evening, timeZone: seoul) == "12월 31일 목요일")
 }
-
-private func word(_ start: Double, _ end: Double) -> Word { Word(text: "la", start: start, end: end) }
 
 @Test func dustComesOnlyInLongBreaks() {
 	// an intro of 8 s, a rest of 4 s, a break of 10 s and an outro

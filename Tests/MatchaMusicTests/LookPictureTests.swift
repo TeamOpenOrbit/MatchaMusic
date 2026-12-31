@@ -89,10 +89,6 @@ private func save(_ image: NSBitmapImageRep, _ name: String) throws {
 
 private let demo = DemoPlayer.songs[0].track
 
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
 /// The stage as it looks at a moment of the demo song, light and words included.
 @MainActor private func stagePicture(
 	_ looks: LookStore, light lit: Bool = true, size: NSSize = stageSize, panel: LookPanel? = nil, at position: Double = 31,

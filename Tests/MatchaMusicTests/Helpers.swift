@@ -16,3 +16,21 @@ func scratchSuite(_ name: String) -> UserDefaults {
 	defaults.removePersistentDomain(forName: suiteName(name))
 	return defaults
 }
+
+/// Waits, 15 s at most, until `done`.
+@MainActor func wait(until done: () -> Bool) async {
+	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
+/// A key going down, as `window` would be handed it.
+@MainActor func keyDown(
+	_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []
+) -> NSEvent {
+	NSEvent.keyEvent(
+		with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+		characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+}
+
+@MainActor func press(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
+	window.sendEvent(keyDown(window, code, characters, modifiers: modifiers))
+}

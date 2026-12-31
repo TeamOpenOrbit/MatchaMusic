@@ -3,17 +3,6 @@ import Testing
 
 @testable import MatchaCore
 
-private struct Dice: RandomNumberGenerator {
-	var state: UInt64
-	mutating func next() -> UInt64 {
-		state &+= 0x9E37_79B9_7F4A_7C15
-		var x = state
-		x = (x ^ (x >> 30)) &* 0xBF58_476D_1CE4_E5B9
-		x = (x ^ (x >> 27)) &* 0x94D0_49BB_1331_11EB
-		return x ^ (x >> 31)
-	}
-}
-
 /// A 16 × 16 cover of a few flat colours.
 private func cover(_ dice: inout Dice) -> [UInt8] {
 	let inks = (0..<Int.random(in: 1...4, using: &dice)).map { _ in (0..<3).map { _ in UInt8.random(in: 0...255, using: &dice) } }

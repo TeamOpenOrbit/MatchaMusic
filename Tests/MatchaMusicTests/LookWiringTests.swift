@@ -124,17 +124,6 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	return (StageController(model: model, light: light), window, view, looks)
 }
 
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
-@MainActor private func press(_ window: NSWindow, _ code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
-}
-
 @MainActor @Test(.timeLimit(.minutes(1))) func theArrowKeysMoveTheWords() async throws {
 	let (_, window, view, looks) = stage("arrows")
 	view.model.update(.paused(track, at: 0.2))
@@ -211,9 +200,7 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	view.showPanel = { asked.append($0) }
 	view.buttons[.style]!.performClick(nil)
 	view.buttons[.settings]!.performClick(nil)
-	let comma = NSEvent.keyEvent(
-		with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-		characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
+	let comma = keyDown(window, 43, ",", modifiers: .command)
 	#expect(window.performKeyEquivalent(with: comma))
 	#expect(asked == [.words, nil, nil])
 }
