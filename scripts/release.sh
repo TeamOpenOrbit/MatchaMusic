@@ -16,6 +16,6 @@ trap 'rm -rf "$dir"' EXIT
 cp -R build/MatchaMusic.app "$dir/"
 ln -s /Applications "$dir/Applications"
 dmg=build/MatchaMusic-$version.dmg
-hdiutil create -quiet -ov -volname MatchaMusic -srcfolder "$dir" -format UDZO "$dmg"
+hdiutil create -ov -volname MatchaMusic -srcfolder "$dir" -format UDZO "$dmg"
 hdiutil verify -quiet "$dmg"
 shasum -a 256 "$dmg"
