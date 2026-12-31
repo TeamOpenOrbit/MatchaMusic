@@ -49,17 +49,10 @@ struct PanelSystem {
 
 /// The one place for the settings. It floats beside the stage, and every control changes it at once.
 final class LookPanel: NSPanel {
-	/// The app's update check, when it has one.
-	struct Updates {
-		var check: @MainActor () -> Void
-		/// What the last check found, when there is something to say.
-		var note: @MainActor () -> String?
-	}
-
 	static let size = NSSize(width: 360, height: 640)
 	let content: LookPanelView
 
-	init(looks: LookStore, model: StageModel, updates: Updates? = nil, light: EdgeLight? = nil, system: PanelSystem = .live) {
+	init(looks: LookStore, model: StageModel, updates: UpdateCheck? = nil, light: EdgeLight? = nil, system: PanelSystem = .live) {
 		content = LookPanelView(looks: looks, model: model, updates: updates, light: light, system: system)
 		super.init(
 			contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered,
@@ -122,7 +115,7 @@ final class LookPanel: NSPanel {
 
 	private let looks: LookStore
 	private let model: StageModel
-	private let updates: LookPanel.Updates?
+	private let updates: UpdateCheck?
 	/// For what it may hear.
 	private let light: EdgeLight?
 	private let system: PanelSystem
@@ -142,7 +135,7 @@ final class LookPanel: NSPanel {
 		didSet { showSection() }
 	}
 
-	init(looks: LookStore, model: StageModel, updates: LookPanel.Updates?, light: EdgeLight?, system: PanelSystem) {
+	init(looks: LookStore, model: StageModel, updates: UpdateCheck?, light: EdgeLight?, system: PanelSystem) {
 		self.looks = looks
 		self.model = model
 		self.updates = updates
@@ -155,18 +148,10 @@ final class LookPanel: NSPanel {
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(optionsChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
-		follow()
+		keepShowing { [weak self] in self?.refresh() }
 	}
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-	private func follow() {
-		withObservationTracking {
-			refresh()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
-	}
 
 	func refresh() {
 		for refresher in refreshers { refresher() }
@@ -246,7 +231,7 @@ final class LookPanel: NSPanel {
 			system.confirmReset(window) { [weak self] in self?.resetAll() }
 		}
 		name(reset, "모두 처음으로")
-		refreshers.append { [unowned self] in reset.isEnabled = looks.look != Look() || system.opensAtLogin() }
+		refreshers.append { [unowned self] in reset.isEnabled = looks.look != Look() || system.opensAtLogin() || light?.mayListen == true }
 
 		for view in [sections, scroll, reset] {
 			view.translatesAutoresizingMaskIntoConstraints = false
@@ -294,6 +279,7 @@ final class LookPanel: NSPanel {
 
 	private func resetAll() {
 		if system.opensAtLogin() { try? system.setOpensAtLogin(false) }
+		light?.stopListening()
 		looks.change { $0 = Look() }
 		refresh()
 	}
@@ -352,7 +338,7 @@ final class LookPanel: NSPanel {
 			wire(card) { [unowned self] in looks.change { $0.style = kind == .stack ? nil : kind.rawValue } }
 			refreshers.append { [unowned self] in
 				var look = looks.look
-				look.size = kind.card.zoom == 1 ? nil : kind.card.zoom
+				look.size = kind.card.zoom
 				card.isChosen = self.kind == kind
 				card.show(colors: album, look: look)
 			}
@@ -435,7 +421,7 @@ final class LookPanel: NSPanel {
 		add(page, segments("아이콘", \.icons, [("켬", .on), ("끔", .off), ("뒤에 크게", .behind)], automatic: .on))
 
 		add(page, header("시간 맞추기"))
-		add(page, offset("이 곡", \.songOffsets) { [unowned self] in track.map { songKey(title: $0.title, artist: $0.artist) } })
+		add(page, offset("이 곡", \.songOffsets) { [unowned self] in track?.key })
 		add(page, offset("출력 장치", \.outputOffsets) { [unowned self] in looks.output?.id })
 		let device = note("")
 		add(page, device)
@@ -456,7 +442,7 @@ final class LookPanel: NSPanel {
 	}
 
 	private func fillGeneral(_ page: NSStackView) {
-		add(page, toggle("화면 켜 두기", \.keepAwake, spoken: "화면 켜 두기") { true })
+		add(page, toggle("화면 켜 두기", \.keepAwake) { true })
 		add(page, note("음악이 재생되는 동안과 시계 장면이 보이는 동안 화면이 꺼지지 않습니다."))
 
 		let login = NSSwitch()
@@ -488,13 +474,13 @@ final class LookPanel: NSPanel {
 		add(page, header("업데이트"))
 		add(page, toggle("자동 확인", \.checksUpdates, spoken: "업데이트 자동 확인") { true })
 		let now = NSButton(title: "지금 확인", target: nil, action: nil)
-		wire(now) { updates.check() }
+		wire(now) { Task { await updates.check(asked: true) } }
 		name(now, "업데이트 지금 확인")
 		add(page, now)
 		let found = note("")
 		add(page, found)
 		refreshers.append {
-			found.stringValue = updates.note() ?? ""
+			found.stringValue = updates.note ?? ""
 			found.isHidden = found.stringValue.isEmpty
 		}
 	}
@@ -550,7 +536,7 @@ final class LookPanel: NSPanel {
 		label.widthAnchor.constraint(equalToConstant: Self.nameWidth).isActive = true
 		let gap = NSView()
 		gap.setContentHuggingPriority(.init(1), for: .horizontal)
-		let stretches = control is NSSlider || control is NSSegmentedControl || control is NSPopUpButton || control is NSStackView
+		let stretches = control is NSSlider || control is NSSegmentedControl || control is NSPopUpButton
 		let row = NSStackView(views: stretches ? [label, control, back] : [label, control, gap, back])
 		row.spacing = 8
 		row.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
@@ -660,7 +646,7 @@ final class LookPanel: NSPanel {
 		name(well, title)
 		refreshers.append { [unowned self] in
 			let value = looks.look[keyPath: path]?.simd ?? automatic()
-			let shown = NSColor(srgbRed: CGFloat(value.x), green: CGFloat(value.y), blue: CGFloat(value.z), alpha: 1)
+			let shown = NSColor(cgColor: value.cgColor)!
 			// setting a well that is being picked from moves the picker under the hand
 			let current = well.color.usingColorSpace(.sRGB)
 			let same = current.map { RGB(SIMD3(Float($0.redComponent), Float($0.greenComponent), Float($0.blueComponent))) == RGB(value) }
@@ -695,9 +681,6 @@ final class LookPanel: NSPanel {
 			stepper.setAccessibilityValueDescription(value.stringValue)
 		}
 		let both = NSStackView(views: [value, stepper])
-		let gap = NSView()
-		gap.setContentHuggingPriority(.init(1), for: .horizontal)
-		both.addArrangedSubview(gap)
 		return line(title, both, back)
 	}
 
@@ -747,12 +730,9 @@ final class LookPanel: NSPanel {
 	}
 
 	func focus(backwards: Bool) {
-		let order = stops
-		guard !order.isEmpty else { return }
-		let now = order.firstIndex { $0 === window?.firstResponder }
-		let next = now.map { ($0 + (backwards ? -1 : 1) + order.count) % order.count } ?? (backwards ? order.count - 1 : 0)
-		window?.makeFirstResponder(order[next])
-		order[next].scrollToVisible(order[next].bounds.insetBy(dx: 0, dy: -12))
+		guard let next = stops.tabStop(after: window?.firstResponder, backwards: backwards) else { return }
+		window?.makeFirstResponder(next)
+		next.scrollToVisible(next.bounds.insetBy(dx: 0, dy: -12))
 	}
 
 	/// Space and Return.

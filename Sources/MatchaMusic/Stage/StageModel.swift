@@ -11,6 +11,15 @@ enum Lyrics: Equatable {
 	case none, failed
 }
 
+/// Runs `show` now, and again after anything it read has changed.
+@MainActor func keepShowing(_ show: @escaping @MainActor @Sendable () -> Void) {
+	withObservationTracking {
+		show()
+	} onChange: {
+		Task { @MainActor in keepShowing(show) }
+	}
+}
+
 /// What the stage window shows: the player's reports and the person's actions, and what was fetched
 /// for the song.
 @MainActor @Observable final class StageModel {
@@ -51,7 +60,6 @@ enum Lyrics: Equatable {
 
 	func follow() {
 		let states = player.playback
-		Task { await player.start() }
 		Task { [weak self] in
 			for await playback in states { self?.update(playback) }
 		}
@@ -86,9 +94,9 @@ enum Lyrics: Equatable {
 		}
 	}
 
-	func play(_ playlist: Playlist) {
+	func play(playlist id: String) {
 		enter()
-		send(.play(playlist: playlist.id))
+		send(.play(playlist: id))
 	}
 
 	private func fetch() {

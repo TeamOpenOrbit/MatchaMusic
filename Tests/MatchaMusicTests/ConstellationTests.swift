@@ -521,7 +521,7 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 	#expect(one.layout(at: 0).isEmpty)
 	#expect(one.layout(at: 1.3).contains { $0.role == .word })
 	#expect(one.layout(at: 60).isEmpty)
-	let none = Constellation(asSung, on: Stage(area: .zero, seed: 1, width: wordWidth))
+	let none = Constellation(asSung, on: Stage(area: .zero, seed: 1, width: wordWidth(in: .system)))
 	#expect(none.layout(at: 10).isEmpty)
 	// words that start together or take no time
 	let together = [(1.0, 1.0), (1.0, 1.0), (1.0, 1.2), (1.01, 1.01)].map { Word(text: "go", start: $0.0, end: $0.1) }

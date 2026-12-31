@@ -14,7 +14,7 @@ enum Command: Equatable, Sendable {
 }
 
 protocol Player: Sendable {
-	/// Begins to follow the player; calling it again does nothing.
+	/// Begins to follow the player. `MusicStatus` calls it, once.
 	func start() async
 	/// Every access is a new stream that starts with what is known now.
 	var playback: AsyncStream<Playback> { get }
@@ -62,7 +62,6 @@ actor MusicApp: Player {
 	}
 
 	func start() {
-		guard relay == nil else { return }
 		let relay = Relay(self)
 		self.relay = relay
 		// AppKit holds distributed notifications back from an inactive app, and a menu bar app is never active

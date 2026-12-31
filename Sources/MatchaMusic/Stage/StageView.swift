@@ -63,18 +63,10 @@ import MatchaCore
 		}
 		addTrackingArea(
 			NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
-		follow()
+		keepShowing { [weak self] in self?.render() }
 	}
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-	private func follow() {
-		withObservationTracking {
-			render()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
-	}
 
 	override func layout() {
 		super.layout()
@@ -90,7 +82,7 @@ import MatchaCore
 		let isLightOn = light.isOn
 		let looks = light.looks
 		let look = looks.look
-		let offset = look.offset(song: track.map { songKey(title: $0.title, artist: $0.artist) }, output: looks.output?.id)
+		let offset = look.offset(song: track?.key, output: looks.output?.id)
 		// before the screen is read, which may change with it: a change made while observing is not told again
 		model.lyricOffset = offset
 		let next = isWordless && model.screen == .lyrics ? .art : model.screen
@@ -176,9 +168,7 @@ import MatchaCore
 		}
 	}
 
-	private var isPlaying: Bool {
-		if case .playing = model.state.playback { true } else { false }
-	}
+	private var isPlaying: Bool { model.state.playback?.isPlaying == true }
 
 	private var transport: [StageButton] {
 		[.cover, .back, .previous, .play, .next, .forward].compactMap { buttons[$0] }
@@ -273,7 +263,7 @@ import MatchaCore
 				.filter { !isStopped || $0.0 == .play }
 			for (item, frame) in zip(row, layout.row(row.map(\.1), at: middle)) { frames[item.0] = frame }
 		}
-		if let middle = layout.tools ?? (screen == .closed || screen == .denied ? CGPoint(x: bounds.midX, y: bounds.height * 0.93) : nil) {
+		if let middle = layout.tools {
 			let row = Control.allCases.filter {
 				[.light, .style, .settings, .clock, .fullScreen].contains($0) || $0 == .playlists && (playback?.track != nil || isStopped)
 			}
@@ -302,7 +292,7 @@ import MatchaCore
 			name: isFull ? "전체 화면 끝내기" : "전체 화면")
 		buttons[.action]?.show(
 			"", name: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기", text: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기",
-			fill: NSColor(srgbRed: 0.66, green: 0.83, blue: 0.44, alpha: 1))
+			fill: NSColor(cgColor: matcha.cgColor))
 		buttons[.cover]?.radius = layout.coverRadius
 		buttons[.cover]?.show("", name: "무대로 돌아가기")
 
@@ -390,10 +380,8 @@ import MatchaCore
 	/// the system's keyboard navigation turned on.
 	func focusButton(backwards: Bool) {
 		let order = Control.allCases.compactMap { buttons[$0] }.filter { !$0.isHidden }
-		guard !order.isEmpty else { return }
-		let now = order.firstIndex { $0 === window?.firstResponder }
-		let next = now.map { ($0 + (backwards ? -1 : 1) + order.count) % order.count } ?? (backwards ? order.count - 1 : 0)
-		window?.makeFirstResponder(order[next])
+		guard let next = order.tabStop(after: window?.firstResponder, backwards: backwards) else { return }
+		window?.makeFirstResponder(next)
 	}
 
 	override func viewDidMoveToWindow() {
@@ -427,7 +415,7 @@ import MatchaCore
 		guard screen?.isStage == true else { return }
 		let looks = light.looks
 		let track = model.state.playback?.track
-		guard let key = onDevice ? looks.output?.id : track.map({ songKey(title: $0.title, artist: $0.artist) }) else { return }
+		guard let key = onDevice ? looks.output?.id : track?.key else { return }
 		var moved = 0
 		looks.change { moved = $0.nudge(onDevice ? \.outputOffsets : \.songOffsets, key, by: tenths) }
 		let what = onDevice ? "모든 곡 가사" : "가사"
@@ -496,6 +484,14 @@ import MatchaCore
 
 	@objc private func picked(_ item: NSMenuItem) {
 		guard let id = item.representedObject as? String else { return }
-		model.play(Playlist(id: id, name: item.title, count: 0))
+		model.play(playlist: id)
+	}
+}
+
+extension Array where Element: NSView {
+	/// Where Tab goes from `current`, round the ends; nil when there is nowhere to go.
+	@MainActor func tabStop(after current: NSResponder?, backwards: Bool) -> Element? {
+		guard let now = firstIndex(where: { $0 === current }) else { return backwards ? last : first }
+		return self[(now + (backwards ? -1 : 1) + count) % count]
 	}
 }

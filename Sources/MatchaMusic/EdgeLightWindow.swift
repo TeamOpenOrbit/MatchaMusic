@@ -6,11 +6,6 @@ import QuartzCore
 /// The light around every display. It follows the player, and draws nothing when it is off or
 /// nobody can see it.
 @MainActor @Observable final class EdgeLight: NSObject {
-	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
-	static let frameRates = Look.frameRates
-	/// Before any song has given a colour.
-	private static let matcha = SIMD3<Float>(0.66, 0.83, 0.44)
-
 	enum Unseen { case asleep, locked, switchedAway }
 
 	/// The settings the light reads, shared with the stage and the panel.
@@ -19,8 +14,9 @@ import QuartzCore
 		get { looks.look.light ?? true }
 		set { looks.change { $0.light = newValue } }
 	}
+	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
 	var frameRate: Int {
-		get { looks.look.frameRate ?? Self.frameRates[0] }
+		get { looks.look.frameRate ?? Look.frameRates[0] }
 		set { looks.change { $0.frameRate = newValue } }
 	}
 	var reduceMotion = false { didSet { apply() } }
@@ -42,10 +38,10 @@ import QuartzCore
 	@ObservationIgnored private var trackID: String?
 	@ObservationIgnored private var coverTask: Task<Void, Never>?
 	/// The colours of the cover, the strongest first.
-	@ObservationIgnored private var album = [EdgeLight.matcha]
+	@ObservationIgnored private var album = [matcha]
 	// the band starts out over the top of the screen
 	@ObservationIgnored private(set) var motion = LightMotion(laps: 0.85)
-	@ObservationIgnored private(set) var fade = Fade(SIMD4(EdgeLight.matcha, 0))
+	@ObservationIgnored private(set) var fade = Fade(SIMD4(matcha, 0))
 	/// The second colour, when the light has two.
 	@ObservationIgnored private(set) var secondFade = Fade(.zero)
 	@ObservationIgnored private var renderer: LightRenderer?
@@ -59,7 +55,7 @@ import QuartzCore
 		mayListen = defaults.bool(forKey: Self.listenKey)
 		self.looks = looks ?? LookStore(defaults: defaults)
 		super.init()
-		self.looks.onChange { [weak self] _ in self?.lookChanged() }
+		self.looks.onChange = { [weak self] in self?.lookChanged() }
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
@@ -67,6 +63,12 @@ import QuartzCore
 	func startListening() {
 		mayListen = true
 		defaults.set(true, forKey: Self.listenKey)
+		apply()
+	}
+
+	func stopListening() {
+		mayListen = false
+		defaults.removeObject(forKey: Self.listenKey)
 		apply()
 	}
 
@@ -138,9 +140,8 @@ import QuartzCore
 		motion.set(reduceMotion ? .still : chosen, at: now)
 		if let ear {
 			// nothing is listened to unless a push would be seen
-			let isPlaying = if case .playing = playback { true } else { false }
 			let moves = isDrawn && !reduceMotion && (looks.look.motion ?? .music) == .music
-			ear.listen(isPlaying && moves && (mayListen || !ear.needsAsking))
+			ear.listen(playback?.isPlaying == true && moves && (mayListen || !ear.needsAsking))
 		}
 		let (first, second) = colors
 		guard isDrawn else {
@@ -155,7 +156,7 @@ import QuartzCore
 	}
 
 	private var colors: (first: SIMD3<Float>, second: SIMD3<Float>) {
-		let first = album.first ?? Self.matcha
+		let first = album.first ?? matcha
 		let second = album.count > 1 ? album[1] : first
 		return switch looks.look.lightColors {
 		case .two: (first, second)

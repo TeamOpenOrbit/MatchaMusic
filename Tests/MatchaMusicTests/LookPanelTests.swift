@@ -29,7 +29,7 @@ private let berry = DemoPlayer.songs[0].track
 
 /// A panel over a playing demo song, in no window on any display.
 @MainActor func lookPanel(
-	_ name: String, mac: FakeMac = FakeMac(), updates: LookPanel.Updates? = nil, light: EdgeLight? = nil
+	_ name: String, mac: FakeMac = FakeMac(), updates: UpdateCheck? = nil, light: EdgeLight? = nil
 ) -> (LookPanel, LookStore, StageModel) {
 	_ = NSApplication.shared
 	let looks = LookStore(defaults: scratchSuite(name), output: OutputDevice(id: "speaker", name: "MacBook 스피커"))
@@ -40,7 +40,12 @@ private let berry = DemoPlayer.songs[0].track
 	return (panel, looks, model)
 }
 
-private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." })
+/// An update check that has found a newer version, and asks nobody.
+@MainActor var someUpdates: UpdateCheck {
+	let defaults = scratchSuite("someUpdates")
+	defaults.set("1.2.0", forKey: UpdateCheck.latestKey)
+	return UpdateCheck(current: "1.0.0", defaults: defaults, fetch: { _ in throw CancellationError() })
+}
 
 @MainActor private func spoken(_ control: NSControl) -> String {
 	control.accessibilityLabel() ?? control.cell?.accessibilityLabel() ?? ""
@@ -142,7 +147,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	try expect({ $0.roundness = 0.8 }, { try slide(panel, "모서리 곡률", to: 0.8) }, "corners")
 	try expect({ $0.icons = .behind }, { try choose(panel, "아이콘", segment: 2) }, "icons")
 
-	let key = songKey(title: berry.title, artist: berry.artist)
+	let key = berry.key
 	func step(_ name: String, by steps: Int) throws {
 		let stepper = try #require(try control(panel, name) as? NSStepper)
 		stepper.integerValue += steps
@@ -388,4 +393,20 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	light.hearsNothing = true
 	panel.content.refresh()
 	#expect(says("‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요"))
+}
+
+@MainActor @Test func everythingGoingBackStopsTheListeningToo() {
+	let defaults = scratchSuite("resetListening")
+	let light = EdgeLight(player: FakePlayer(), defaults: defaults)
+	var listens = false
+	light.ear = Ear { listens = $0 }
+	light.update(.playing(berry, position: 0, readAt: .now))
+	light.startListening()
+	#expect(listens)
+	let (panel, _, _) = lookPanel("resetListeningLook", light: light)
+	#expect(panel.content.reset.isEnabled, "listening is something to undo")
+	panel.content.reset.performClick(nil)
+	#expect(!light.mayListen && !listens)
+	#expect(!EdgeLight(player: FakePlayer(), defaults: defaults).mayListen, "and stays off after a relaunch")
+	#expect(!panel.content.reset.isEnabled)
 }

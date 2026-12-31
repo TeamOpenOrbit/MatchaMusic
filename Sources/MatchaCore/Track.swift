@@ -11,6 +11,11 @@ public struct Track: Equatable, Sendable {
 		self.genre = genre
 		self.duration = duration
 	}
+
+	/// The same for the same title and artist at every launch.
+	public var seed: UInt64 { textSeed(title + "\n" + artist) }
+	/// What the song's own time offset is filed under; the title itself is not written down.
+	public var key: String { String(seed, radix: 16) }
 }
 
 public enum Playback: Equatable, Sendable {
@@ -24,6 +29,8 @@ public enum Playback: Equatable, Sendable {
 		case .paused(let track, _), .playing(let track, _, _): track
 		}
 	}
+
+	public var isPlaying: Bool { if case .playing = self { true } else { false } }
 
 	/// Seconds into the song; the clock fills the time since the last reading.
 	public func position(at now: ContinuousClock.Instant) -> Double {

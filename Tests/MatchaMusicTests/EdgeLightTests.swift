@@ -138,7 +138,7 @@ private final class StreamingPlayer: Player {
 	#expect(light.frameRate == 30)
 	light.frameRate = 60
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 60)
-	defaults.set(0, forKey: Look.rateKey)
+	defaults.set(["frameRate": 0], forKey: Look.key)
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 30)
 }
 

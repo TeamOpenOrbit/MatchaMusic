@@ -5,9 +5,15 @@ private let longBreak = 5.0  // seconds without singing
 let quietDelay = 1.2  // the stage goes quiet this long after the singing stops
 public let breakEnd = 1.2  // a break is over this long before the next word: the cover takes 1.4 s to step aside
 
-/// The last word that has started; nil before the first.
+/// The last word that has started; nil before the first. `words` are sorted by start.
 public func wordIndex(_ words: [Word], at time: Double) -> Int? {
-	words.lastIndex { $0.start <= time }
+	var low = 0
+	var high = words.count
+	while low < high {
+		let mid = (low + high) / 2
+		if words[mid].start <= time { low = mid + 1 } else { high = mid }
+	}
+	return low > 0 ? low - 1 : nil
 }
 
 /// Nobody sings for a while: before the first word, between words, after the last.

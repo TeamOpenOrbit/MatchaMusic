@@ -205,16 +205,14 @@ struct Song: Sendable {
 		(0.5 + reaches[upper].under) * height + reaches[sung].above * sungHeight
 	}
 
-	/// The last word that has started; -1 before the first.
-	func started(by time: Double) -> Int {
-		var low = 0
-		var high = words.count
-		while low < high {
-			let mid = (low + high) / 2
-			if words[mid].start <= time { low = mid + 1 } else { high = mid }
-		}
-		return low - 1
+	/// 0 to 1: how much of what stands with word `k` is left as its phrase ends.
+	func shown(_ k: Int, at time: Double) -> Float {
+		guard k + 1 == words.count || floors[k + 1] == k + 1 else { return 1 }
+		return 1 - ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
 	}
+
+	/// Where the icon of word `i` stands, when the middle of the word is at `x`.
+	func iconX(_ i: Int, beside x: Float, height: Float) -> Float { x + sides[i] * (widths[i] + 2 * gap + 1) * height / 2 }
 
 	/// `settled(k)` is where the words rest once word k has landed, oldest first, k last; at most `rows`.
 	/// The position is the settled one plus, for every word still landing, its step times its ease,
@@ -223,12 +221,8 @@ struct Song: Sendable {
 		at time: Double, rows: Int, duration: Double, fade: Double, bend: Float, ease: (Double) -> Float,
 		settled: (Int) -> [Spot], entry: (_ word: Int, _ landing: Spot, _ rise: Float) -> Spot
 	) -> [Placed] {
-		let k = started(by: time)
-		if k < 0 { return [] }
-		var shown: Float = 1
-		if k + 1 == words.count || floors[k + 1] == k + 1 {
-			shown -= ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
-		}
+		guard let k = wordIndex(words, at: time) else { return [] }
+		let shown = shown(k, at: time)
 		if shown <= 0 { return [] }
 		let floor = floors[k]
 		var placed: [Placed] = []
@@ -238,10 +232,9 @@ struct Song: Sendable {
 					id: j, text: words[j].text, role: .word, center: [at.x, at.y], height: at.z, opacity: opacity,
 					box: box, current: current, bend: bend))
 			guard let icon = icons[j] else { return }
-			let x = at.x + sides[j] * (widths[j] + 2 * gap + 1) * at.z / 2
 			placed.append(
 				Placed(
-					id: j, text: icon, role: .icon, center: [x, at.y], height: at.z, opacity: opacity,
+					id: j, text: icon, role: .icon, center: [iconX(j, beside: at.x, height: at.z), at.y], height: at.z, opacity: opacity,
 					box: 0, current: 1, bend: bend))
 		}
 		if still {

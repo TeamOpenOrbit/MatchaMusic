@@ -144,12 +144,10 @@ import MatchaCore
 
 		halo.opacity = screen == .start ? 1 : 0
 		if screen == .start {
-			let color = cover?.colors.first ?? SIMD3(0.66, 0.83, 0.44)
+			let color = cover?.colors.first ?? matcha
 			let reach = layout.cover.width / 2 + 0.23 * bounds.height
 			halo.frame = CGRect(x: layout.cover.midX - reach, y: layout.cover.midY - reach, width: 2 * reach, height: 2 * reach)
-			halo.colors = [0.5, 0.26, 0.07, 0].map {
-				CGColor(srgbRed: CGFloat(color.x), green: CGFloat(color.y), blue: CGFloat(color.z), alpha: $0)
-			}
+			halo.colors = [0.5, 0.26, 0.07, 0].map { color.cgColor.copy(alpha: $0)! }
 			halo.locations = [0, 0.4, 0.72, 1]
 		}
 	}

@@ -19,26 +19,11 @@ struct DustRenderer: Sendable {
 	static let shared = DustRenderer()
 
 	init?() {
-		guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
-		self.device = device
-		self.queue = queue
-		do {
-			let library = try device.makeLibrary(source: Self.shader, options: nil)
-			let descriptor = MTLRenderPipelineDescriptor()
-			descriptor.vertexFunction = library.makeFunction(name: "scatter")
-			descriptor.fragmentFunction = library.makeFunction(name: "grain")
-			let color = descriptor.colorAttachments[0]!
-			color.pixelFormat = Self.format
-			color.isBlendingEnabled = true
-			color.sourceRGBBlendFactor = .one
-			color.sourceAlphaBlendFactor = .one
-			color.destinationRGBBlendFactor = .oneMinusSourceAlpha
-			color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-			pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-		} catch {
-			NSLog("Dust shader failed: %@", String(describing: error))
-			return nil
-		}
+		guard
+			let pass = metalPass(
+				"Dust", shader: Self.shader, vertex: "scatter", fragment: "grain", format: Self.format, blends: true)
+		else { return nil }
+		(device, queue, pipeline) = pass
 	}
 
 	/// The middle square of the cover, as the card shows it.
@@ -214,7 +199,7 @@ final class CoverDust: NSView {
 			self.cover = DustRenderer.shared?.texture(of: cover.image).map { (cover.image, $0) }
 		}
 		(self.words, self.duration) = (words, duration)
-		playing = if case .playing = playback { true } else { false }
+		playing = playback.isPlaying
 		songTime = { playback.position(at: .now + .seconds($0 - CACurrentMediaTime())) + lyricLead + offset }
 		let side = card.width * DustRenderer.reach
 		frame = CGRect(x: card.midX - side / 2, y: card.midY - side / 2, width: side, height: side)

@@ -1,6 +1,14 @@
 import CoreImage
 import MatchaCore
 
+/// The app's own colour, also for before any song has given one.
+let matcha = SIMD3<Float>(0.66, 0.83, 0.44)
+
+extension SIMD3<Float> {
+	/// An sRGB colour of three channels in 0...1.
+	var cgColor: CGColor { CGColor(srgbRed: CGFloat(x), green: CGFloat(y), blue: CGFloat(z), alpha: 1) }
+}
+
 /// The pictures and colours of one song, made once so that showing them costs nothing.
 struct Cover: Sendable {
 	let id: String
@@ -34,11 +42,8 @@ struct Cover: Sendable {
 	}
 
 	private static func gradient(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> CGImage? {
-		func color(_ c: SIMD3<Float>) -> CGColor {
-			CGColor(srgbRed: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
-		}
 		guard let context = bitmap(600),
-			let gradient = CGGradient(colorsSpace: context.colorSpace, colors: [color(a), color(b)] as CFArray, locations: nil)
+			let gradient = CGGradient(colorsSpace: context.colorSpace, colors: [a.cgColor, b.cgColor] as CFArray, locations: nil)
 		else { return nil }
 		context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 600), end: CGPoint(x: 600, y: 0), options: [])
 		return context.makeImage()
