@@ -1,6 +1,6 @@
 import AppKit
 import MatchaCore
-import Metal
+@preconcurrency import Metal  // its types are not marked Sendable before the macOS 26 SDK
 import Synchronization
 
 /// One picture of a word, and where it goes: `rect` is x, y, width and height from the word's
