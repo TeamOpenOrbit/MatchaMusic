@@ -233,7 +233,7 @@ public struct ScreenShape: Equatable, Sendable {
 		}
 		let quarter = radius * .pi / 2
 		let along: Float =
-			switch (nx.sign == .minus && nx != 0, nx > 0, ny.sign == .minus && ny != 0, ny > 0) {
+			switch (nx < 0, nx > 0, ny < 0, ny > 0) {
 			case (false, false, true, _): cx - qx
 			case (true, _, true, _): 2 * cx + radius * atan2(-nx, -ny)
 			case (true, _, false, false): 2 * cx + quarter + qy + cy

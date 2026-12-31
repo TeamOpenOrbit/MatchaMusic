@@ -486,6 +486,6 @@ import MatchaCore
 
 	@objc private func picked(_ item: NSMenuItem) {
 		guard let id = item.representedObject as? String else { return }
-		model.play(Playlist(id: id, name: item.title, count: 0))
+		model.play(playlist: id)
 	}
 }

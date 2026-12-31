@@ -442,7 +442,7 @@ final class LookPanel: NSPanel {
 	}
 
 	private func fillGeneral(_ page: NSStackView) {
-		add(page, toggle("화면 켜 두기", \.keepAwake, spoken: "화면 켜 두기") { true })
+		add(page, toggle("화면 켜 두기", \.keepAwake) { true })
 		add(page, note("음악이 재생되는 동안과 시계 장면이 보이는 동안 화면이 꺼지지 않습니다."))
 
 		let login = NSSwitch()
@@ -536,7 +536,7 @@ final class LookPanel: NSPanel {
 		label.widthAnchor.constraint(equalToConstant: Self.nameWidth).isActive = true
 		let gap = NSView()
 		gap.setContentHuggingPriority(.init(1), for: .horizontal)
-		let stretches = control is NSSlider || control is NSSegmentedControl || control is NSPopUpButton || control is NSStackView
+		let stretches = control is NSSlider || control is NSSegmentedControl || control is NSPopUpButton
 		let row = NSStackView(views: stretches ? [label, control, back] : [label, control, gap, back])
 		row.spacing = 8
 		row.widthAnchor.constraint(equalToConstant: Self.width).isActive = true
@@ -681,9 +681,6 @@ final class LookPanel: NSPanel {
 			stepper.setAccessibilityValueDescription(value.stringValue)
 		}
 		let both = NSStackView(views: [value, stepper])
-		let gap = NSView()
-		gap.setContentHuggingPriority(.init(1), for: .horizontal)
-		both.addArrangedSubview(gap)
 		return line(title, both, back)
 	}
 

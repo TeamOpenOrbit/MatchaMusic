@@ -121,7 +121,6 @@ struct WordRaster: Sendable {
 		let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
 		let colored = runs.map { run in
 			let attributes = CTRunGetAttributes(run) as NSDictionary
-			// swift-format-ignore: NeverForceUnwrap
 			let font = attributes[kCTFontAttributeName as String] as! CTFont
 			return CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
 		}

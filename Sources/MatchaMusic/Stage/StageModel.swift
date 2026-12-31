@@ -94,9 +94,9 @@ enum Lyrics: Equatable {
 		}
 	}
 
-	func play(_ playlist: Playlist) {
+	func play(playlist id: String) {
 		enter()
-		send(.play(playlist: playlist.id))
+		send(.play(playlist: id))
 	}
 
 	private func fetch() {

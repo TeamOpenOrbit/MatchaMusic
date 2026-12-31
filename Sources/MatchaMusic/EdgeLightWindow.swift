@@ -6,8 +6,6 @@ import QuartzCore
 /// The light around every display. It follows the player, and draws nothing when it is off or
 /// nobody can see it.
 @MainActor @Observable final class EdgeLight: NSObject {
-	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
-	static let frameRates = Look.frameRates
 	enum Unseen { case asleep, locked, switchedAway }
 
 	/// The settings the light reads, shared with the stage and the panel.
@@ -16,8 +14,9 @@ import QuartzCore
 		get { looks.look.light ?? true }
 		set { looks.change { $0.light = newValue } }
 	}
+	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
 	var frameRate: Int {
-		get { looks.look.frameRate ?? Self.frameRates[0] }
+		get { looks.look.frameRate ?? Look.frameRates[0] }
 		set { looks.change { $0.frameRate = newValue } }
 	}
 	var reduceMotion = false { didSet { apply() } }
