@@ -22,19 +22,13 @@ private final class AskedPlayer: Player {
 
 private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", album: "Demo", genre: "Pop", duration: 60)
 
-@MainActor private func scratch(_ name: String) -> UserDefaults {
-	let defaults = UserDefaults(suiteName: "MatchaMusicTests.welcome." + name)!
-	defaults.removePersistentDomain(forName: "MatchaMusicTests.welcome." + name)
-	return defaults
-}
-
 @MainActor private func wait(until done: () -> Bool) async {
 	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theFirstRunGoesThroughEveryStateAndAsksOnlyWhenTold() async {
 	let player = AskedPlayer()
-	let defaults = scratch("states")
+	let defaults = scratchSuite("welcome.states")
 	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: false, defaults: defaults)
 	#expect(model.screen == .hello && !model.isSeen)
 	model.next()
@@ -61,14 +55,14 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 
 @MainActor @Test func aCopyInTheWrongPlaceSaysSoFirst() {
 	let player = AskedPlayer()
-	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: true, defaults: scratch("misplaced"))
+	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: true, defaults: scratchSuite("welcome.misplaced"))
 	#expect(model.screen == .move)
 	model.stayHere()
 	#expect(model.screen == .hello && !model.isSeen)
 }
 
 @MainActor @Test func theLightShowsItselfBeforeThereIsMusic() {
-	let light = EdgeLight(player: AskedPlayer(), defaults: scratch("preview"))
+	let light = EdgeLight(player: AskedPlayer(), defaults: scratchSuite("welcome.preview"))
 	light.update(.closed)
 	#expect(light.fade.target.w == 0)
 	light.isPreviewing = true
@@ -79,7 +73,7 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 
 @MainActor @Test(.timeLimit(.minutes(1))) func closingTheWindowStartsTheStageOnlyOnceMusicWasAskedFor() async {
 	let player = AskedPlayer()
-	let defaults = scratch("closing")
+	let defaults = scratchSuite("welcome.closing")
 	let light = EdgeLight(player: player, defaults: defaults)
 	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: false, defaults: defaults)
 	let stage = StageController(model: StageModel(player: player, lyrics: { _ in nil }), light: light)
@@ -99,7 +93,7 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 
 // the demo shares the app's settings: walking through it there is not having seen it
 @MainActor @Test func theDemoDoesNotCountTheIntroductionAsSeen() {
-	let defaults = scratch("demo")
+	let defaults = scratchSuite("welcome.demo")
 	let model = WelcomeModel(music: MusicStatus(player: DemoPlayer()), isMisplaced: false, defaults: defaults)
 	model.next()
 	model.connect()
@@ -141,7 +135,7 @@ private let folder = ProcessInfo.processInfo.environment["MATCHA_PICTURES"]
 	]
 	for (name, step, playback, asked, misplaced, light) in cases {
 		let player = AskedPlayer()
-		let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: misplaced, defaults: scratch("pictures"))
+		let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: misplaced, defaults: scratchSuite("welcome.pictures"))
 		model.step = step
 		if asked { model.connect() }
 		if let playback {

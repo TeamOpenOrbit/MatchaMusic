@@ -27,18 +27,12 @@ private final class Clock {
 	var now = Date(timeIntervalSince1970: 1_000_000_000)
 }
 
-@MainActor private func scratch(_ name: String) -> UserDefaults {
-	let defaults = UserDefaults(suiteName: "MatchaMusicTests.update." + name)!
-	defaults.removePersistentDomain(forName: "MatchaMusicTests.update." + name)
-	return defaults
-}
-
 @MainActor private func checker(_ github: GitHub, _ defaults: UserDefaults, _ clock: Clock, current: String = "1.9.0") -> UpdateCheck {
 	UpdateCheck(current: current, defaults: defaults, now: { clock.now }, fetch: github.fetch)
 }
 
 @MainActor @Test func aNewerReleaseIsToldOnceADayAndKeptAcrossStarts() async {
-	let (github, defaults, clock) = (GitHub(), scratch("daily"), Clock())
+	let (github, defaults, clock) = (GitHub(), scratchSuite("update.daily"), Clock())
 	let check = checker(github, defaults, clock)
 	#expect(check.newer == nil && github.count == 0, "nothing is sent before a check")
 	await check.check()
@@ -58,7 +52,7 @@ private final class Clock {
 }
 
 @MainActor @Test func theRequestCarriesNothingPersonal() async throws {
-	let (github, check) = (GitHub(), scratch("request"))
+	let (github, check) = (GitHub(), scratchSuite("update.request"))
 	await checker(github, check, Clock()).check()
 	let request = try #require(github.requests.withLock { $0.first })
 	#expect(request.url?.absoluteString == "https://api.github.com/repos/TeamOpenOrbit/MatchaMusic/releases/latest")
@@ -74,7 +68,7 @@ private final class Clock {
 func aBrokenOrEmptyAnswerSaysNothing(_ body: String) async {
 	let (github, clock) = (GitHub(), Clock())
 	github.say(200, body)
-	let check = checker(github, scratch("broken"), clock)
+	let check = checker(github, scratchSuite("update.broken"), clock)
 	await check.check()
 	#expect(check.newer == nil && github.count == 1)
 	await check.check()
@@ -82,7 +76,7 @@ func aBrokenOrEmptyAnswerSaysNothing(_ body: String) async {
 }
 
 @MainActor @Test func noReleaseAndRefusalsSayNothingAndAPulledReleaseIsForgotten() async {
-	let (github, defaults, clock) = (GitHub(), scratch("status"), Clock())
+	let (github, defaults, clock) = (GitHub(), scratchSuite("update.status"), Clock())
 	let check = checker(github, defaults, clock)
 	for status in [404, 403, 429, 500] {
 		clock.now += 86_400
@@ -104,7 +98,7 @@ func aBrokenOrEmptyAnswerSaysNothing(_ body: String) async {
 }
 
 @MainActor @Test func beingOfflineDoesNotUseUpTheDay() async {
-	let (github, check) = (GitHub(), scratch("offline"))
+	let (github, check) = (GitHub(), scratchSuite("update.offline"))
 	let clock = Clock()
 	let updates = checker(github, check, clock)
 	github.say(offline: true)
@@ -117,7 +111,7 @@ func aBrokenOrEmptyAnswerSaysNothing(_ body: String) async {
 
 @MainActor @Test func aCheckThePersonAsksForGoesOutAtOnceAndAnswers() async {
 	let (github, clock) = (GitHub(), Clock())
-	let check = checker(github, scratch("asked"), clock)
+	let check = checker(github, scratchSuite("update.asked"), clock)
 	github.say(404)
 	await check.check()
 	#expect(check.note == nil, "a check nobody asked for is silent")

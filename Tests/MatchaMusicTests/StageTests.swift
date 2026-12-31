@@ -162,12 +162,7 @@ private final class Quiet: Player {
 	func send(_ command: Command) async {}
 }
 
-@MainActor private func scratchLight() -> EdgeLight {
-	let name = "MatchaMusicTests.stage"
-	let defaults = UserDefaults(suiteName: name)!
-	defaults.removePersistentDomain(forName: name)
-	return EdgeLight(player: Quiet(), defaults: defaults)
-}
+@MainActor private func scratchLight() -> EdgeLight { EdgeLight(player: Quiet(), defaults: scratchSuite("stage")) }
 
 /// A stage in a window that is never put on a display.
 @MainActor private func window(

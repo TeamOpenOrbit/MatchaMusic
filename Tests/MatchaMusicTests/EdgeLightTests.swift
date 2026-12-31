@@ -48,13 +48,6 @@ private func cover(_ color: SIMD3<Float>) -> Data? {
 	DemoPlayer.cover(of: .init("0", "t", background: color, shape: color))
 }
 
-@MainActor private func scratchDefaults() -> UserDefaults {
-	let name = "MatchaMusicTests.edgeLight"
-	let defaults = UserDefaults(suiteName: name)!
-	defaults.removePersistentDomain(forName: name)
-	return defaults
-}
-
 @MainActor private func target(of light: EdgeLight) -> SIMD3<Float> {
 	let value = light.fade.target
 	return [value.x, value.y, value.z]
@@ -64,7 +57,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aLateCoverOfAnEarlierSongColoursNothing() async throws {
 	let player = SlowPlayer()
-	let light = EdgeLight(player: player, defaults: scratchDefaults())
+	let light = EdgeLight(player: player, defaults: scratchSuite("edgeLight"))
 	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColor))
 	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
 
@@ -107,7 +100,7 @@ private final class StreamingPlayer: Player {
 }
 
 @MainActor @Test func theLightFollowsThePlayer() {
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	var settled: Double { light.motion.speed(at: CACurrentMediaTime() + 10) }
 	light.update(.closed)
 	#expect(light.fade.target.w == 0 && settled == 0)
@@ -134,7 +127,7 @@ private final class StreamingPlayer: Player {
 }
 
 @MainActor @Test func theSwitchStaysWhereItWasLeft() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	#expect(light.isOn)
 	light.isOn = false
@@ -218,7 +211,7 @@ struct Frame {
 }
 
 @MainActor @Test func musicIsHeardOnlyWhileAPushWouldBeSeen() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	var listens = false
 	light.ear = Ear { listens = $0 }
@@ -248,7 +241,7 @@ struct Frame {
 }
 
 @MainActor @Test func anEarThatNeedsNoPermissionListensAtOnceAndAsksForNone() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	var listens = false
 	light.ear = Ear(needsAsking: false) { listens = $0 }
@@ -261,7 +254,7 @@ struct Frame {
 /// The panels are made but never ordered in: no player here says that anything plays.
 @MainActor @Test func aNoticeThatChangesNothingKeepsTheWindows() {
 	_ = NSApplication.shared
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	light.show()
 	let made = light.windows.map(ObjectIdentifier.init)
 	#expect(!made.isEmpty)
@@ -284,7 +277,7 @@ struct Frame {
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	/// How far the light is past where its steady speed alone would have it, long after it began.
 	func ahead() -> Double {
 		let later = CACurrentMediaTime() + 10

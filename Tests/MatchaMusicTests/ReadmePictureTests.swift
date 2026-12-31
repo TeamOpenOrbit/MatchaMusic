@@ -17,7 +17,7 @@ private let folder = ProcessInfo.processInfo.environment["MATCHA_README"]
 	for (name, index, time, laps) in [("stage-berry", 0, 14.4, 0.85), ("stage-lantern", 1, 22.7, 0.35)] {
 		let song = DemoPlayer.songs[index]
 		let data = try #require(DemoPlayer.cover(of: song))
-		let defaults = try #require(UserDefaults(suiteName: "MatchaMusicTests.readme"))
+		let defaults = scratchSuite("readme")
 		let player = FakePlayer(covers: [song.track.id: data])
 		let model = StageModel(player: player, lyrics: DemoPlayer.lines)
 		let view = StageView(model: model, light: EdgeLight(player: player, defaults: defaults))

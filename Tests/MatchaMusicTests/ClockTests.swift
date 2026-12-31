@@ -12,10 +12,7 @@ private let track = DemoPlayer.songs[0].track
 	_ = NSApplication.shared
 	let player = FakePlayer(covers: [track.id: try #require(DemoPlayer.cover(of: DemoPlayer.songs[0]))])
 	let model = StageModel(player: player, lyrics: { DemoPlayer.lines(for: $0) })
-	let name = "MatchaMusicTests.clock"
-	let defaults = try #require(UserDefaults(suiteName: name))
-	defaults.removePersistentDomain(forName: name)
-	let view = StageView(model: model, light: EdgeLight(player: player, defaults: defaults))
+	let view = StageView(model: model, light: EdgeLight(player: player, defaults: scratchSuite("clock")))
 	view.reduceMotion = false
 	let window = StageWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 960, height: 600))
 	view.layoutSubtreeIfNeeded()

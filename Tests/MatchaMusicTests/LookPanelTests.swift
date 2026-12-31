@@ -6,13 +6,6 @@ import Testing
 
 @testable import MatchaMusic
 
-/// Defaults of a test of its own, empty.
-func scratchSuite(_ name: String) -> UserDefaults {
-	let defaults = UserDefaults(suiteName: "MatchaMusicTests." + name)!
-	defaults.removePersistentDomain(forName: "MatchaMusicTests." + name)
-	return defaults
-}
-
 /// A Mac that only remembers what it was asked.
 @MainActor final class FakeMac {
 	var displays = [PanelSystem.Display(id: "A", name: "내장 디스플레이", hasNotch: true), .init(id: "B", name: "외장 모니터", hasNotch: false)]
@@ -221,7 +214,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	let (panel, looks, _) = lookPanel("again")
 	try slide(panel, "크기", to: 0.8)
 	try click(panel, "구름")
-	let again = LookStore(defaults: UserDefaults(suiteName: "MatchaMusicTests.again")!)
+	let again = LookStore(defaults: UserDefaults(suiteName: suiteName("again"))!)
 	#expect(again.look == looks.look && again.look.shape == .cloud && again.look.size == 0.8)
 }
 

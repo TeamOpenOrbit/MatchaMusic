@@ -4,14 +4,8 @@ import Testing
 
 @testable import MatchaCore
 
-private func suite(_ name: String) -> UserDefaults {
-	let defaults = UserDefaults(suiteName: "MatchaCoreTests." + name)!
-	defaults.removePersistentDomain(forName: "MatchaCoreTests." + name)
-	return defaults
-}
-
 private func stored(_ defaults: UserDefaults, _ name: String) -> [String: Any] {
-	defaults.persistentDomain(forName: "MatchaCoreTests." + name) ?? [:]
+	defaults.persistentDomain(forName: suiteName(name)) ?? [:]
 }
 
 /// A look with every setting away from automatic.
@@ -36,7 +30,7 @@ private var everything: Look {
 }
 
 @Test func theLookComesBackAsItWasStored() {
-	let defaults = suite("round")
+	let defaults = scratchSuite("round")
 	#expect(Look(defaults: defaults) == Look())
 	everything.save(to: defaults, from: Look())
 	#expect(Look(defaults: defaults) == everything)
@@ -50,7 +44,7 @@ private var everything: Look {
 }
 
 @Test func onlyWhatDiffersFromAutomaticIsStored() {
-	let defaults = suite("little")
+	let defaults = scratchSuite("little")
 	var look = Look()
 	look.thickness = 1
 	look.shape = .plain
@@ -67,7 +61,7 @@ private var everything: Look {
 
 @Test func aSettingThatWasNotTouchedIsNotWritten() {
 	// a launch argument reads as a stored value, and must not become one
-	let defaults = suite("argument")
+	let defaults = scratchSuite("argument")
 	var before = Look()
 	before.light = false
 	var after = before
@@ -77,7 +71,7 @@ private var everything: Look {
 }
 
 @Test func theLightKeepsItsEarlierKeys() {
-	let defaults = suite("legacy")
+	let defaults = scratchSuite("legacy")
 	defaults.set(false, forKey: "edgeLight")
 	defaults.set(60, forKey: "edgeLightFrameRate")
 	#expect(Look(defaults: defaults).light == false && Look(defaults: defaults).frameRate == 60)
@@ -91,7 +85,7 @@ private var everything: Look {
 }
 
 @Test func aBrokenStoreReadsAsAutomatic() {
-	let defaults = suite("broken")
+	let defaults = scratchSuite("broken")
 	defaults.set("nonsense", forKey: Look.key)
 	#expect(Look(defaults: defaults) == Look())
 	let keys = everything.stored.keys
