@@ -378,6 +378,34 @@ private final class Quiet: Player {
 	#expect(area.map { $0.minX.isFinite && $0.width > 0 } == true, "the words have their place: \(String(describing: area))")
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func theKeyboardStaysOnAButtonThatIsStillThere() async {
+	_ = NSApplication.shared
+	let stage = model { _ in line("late", 10) }
+	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("focus")))
+	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
+	view.layoutSubtreeIfNeeded()
+	stage.update(playing(song("A"), at: 1))
+	await wait { !words(stage.lyrics).isEmpty }
+	view.render()
+	var focused: Control? { (window.firstResponder as? StageButton)?.control }
+
+	window.makeFirstResponder(view.buttons[.next])
+	stage.update(playing(song("A"), at: 10))
+	view.render()
+	#expect(stage.screen == .lyrics && focused == .next, "the words arriving move the button, and it keeps the keyboard")
+
+	// the clock starts with nothing but itself
+	stage.toggleClock()
+	view.render()
+	#expect(stage.screen == .clock && focused == nil)
+
+	stage.toggleClock()
+	view.render()
+	window.makeFirstResponder(view.buttons[.next])
+	show(view, .closed)
+	#expect(focused == nil, "a button that went away lets the keyboard go")
+}
+
 // MARK: - the demo
 
 @Test(.timeLimit(.minutes(1))) func theDemoAnswersEveryButton() async {

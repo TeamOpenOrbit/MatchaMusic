@@ -102,8 +102,6 @@ import MatchaCore
 		let changed = previous != nil && previous != next
 		let isClockChange = changed && (previous == .clock) != (next == .clock)
 		if changed {
-			// the keyboard does not stay on a button of the screen that went away
-			window?.makeFirstResponder(nil)
 			// the clock starts with nothing but itself
 			if next == .clock { hideControls() } else { wake() }
 		}
@@ -125,6 +123,10 @@ import MatchaCore
 
 		showTexts(next, playback: playback, layout: layout)
 		showButtons(next, playback: playback, layout: layout, isLightOn: isLightOn, over: reduceMotion ? 0 : move)
+		// the keyboard does not stay on a button that is gone, or one the clock has just put away
+		if let button = window?.firstResponder as? StageButton, button.isHidden || changed && isResting {
+			window?.makeFirstResponder(nil)
+		}
 
 		lyrics.frame = bounds
 		let isSung = model.isSinging && !isWordless
