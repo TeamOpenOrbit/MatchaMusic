@@ -113,3 +113,10 @@ func theBeatsUnderALoudBassLineAreFound(bpm: Double) {
 	let result = score((samples, onsets))
 	#expect(result.found > 0.9 && result.wrong <= 0.1, "\(result)")
 }
+
+@Test func joiningASongMidwayIsNotAKick() {
+	// listening starts between two beats, 0.4 s before the next
+	let made = sound(bpm: 60, bass: 0.2)
+	let kicks = hear(Array(made.samples[Int(2.6 * rate)...]))
+	#expect(kicks.first.map { abs($0.heard - 0.4) < 0.05 } == true, "\(kicks.prefix(2))")
+}

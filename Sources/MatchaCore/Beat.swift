@@ -25,7 +25,8 @@ public struct Beat: Sendable {
 	private var changes = [Double](repeating: 0, count: 250)
 	/// The loudness of late, and the strongest rise of late.
 	private var usual = 0.0, strongest = 0.0
-	private var last = -Double.infinity
+	// joining a song midway is not a kick
+	private var last = 0.0
 
 	public init(sampleRate: Double) {
 		rate = sampleRate

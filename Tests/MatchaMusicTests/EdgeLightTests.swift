@@ -279,8 +279,8 @@ struct Frame {
 			done.resume()
 		}
 	}
-	// 4 s of two thumps a second
-	#expect(kicks.withLock { $0 } == 8)
+	// 4 s of two thumps a second, without the one it starts on
+	#expect(kicks.withLock { $0 } == 7)
 	let after = heard
 	#expect(after)
 }
