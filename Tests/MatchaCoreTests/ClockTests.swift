@@ -63,8 +63,16 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 	let evening = Date(timeIntervalSince1970: 1_798_720_860)
 	let seoul = TimeZone(identifier: "Asia/Seoul")!
 	func time(_ locale: String) -> String { clockTime(evening, locale: Locale(identifier: locale), timeZone: seoul) }
-	#expect(time("en_US") == "9:41" && time("ko_KR") == "9:41")
+	#expect(time("en_US") == "9:41")
+	#expect(time("ko_KR") == "9:41")
 	#expect(time("en_GB") == "21:41")
+	// five past midnight, nine and noon
+	let midnight = evening - 21 * 3600 - 36 * 60
+	func times(_ locale: String) -> [String] {
+		[0, 9, 12].map { clockTime(midnight + $0 * 3600, locale: Locale(identifier: locale), timeZone: seoul) }
+	}
+	#expect(times("ko_KR") == ["12:05", "9:05", "12:05"])
+	#expect(times("en_GB") == ["00:05", "09:05", "12:05"])
 	// the 24-hour switch of the system settings
 	var components = Locale.Components(identifier: "ko_KR")
 	components.hourCycle = .zeroToTwentyThree

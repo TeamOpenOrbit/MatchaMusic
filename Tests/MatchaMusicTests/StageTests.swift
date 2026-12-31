@@ -140,7 +140,7 @@ private func line(_ text: String, _ start: Double) -> [Line] {
 	// 10 - 0.6 - 0.05 = 9.35 s into the song
 	stage.update(playing(song("A"), at: 9.1))
 	#expect(stage.screen == .art)
-	try? await Task.sleep(for: .milliseconds(500))
+	await wait { stage.screen == .lyrics }
 	#expect(stage.screen == .lyrics, "it moves over by itself")
 }
 
