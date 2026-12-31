@@ -248,13 +248,19 @@ class StageWindow: NSWindow {
 			isHidden: NSApp.isHidden, canBeSeen: window?.occlusionState.contains(.visible) == true)
 	}
 
+	/// Keeps the display on until the activity is ended. The Mac itself is not held: with the display put
+	/// to sleep by hand it may sleep too.
+	static func holdDisplay() -> any NSObjectProtocol {
+		ProcessInfo.processInfo.beginActivity(
+			options: .idleDisplaySleepDisabled, reason: "무대나 시계를 보여 주는 중")
+	}
+
 	private func keepAwake(closing: Bool = false) {
-		// this holds off idle sleep only: closing the lid still puts the Mac to sleep
+		// this holds off the display's idle sleep only: closing the lid still puts the Mac to sleep
 		let wanted = model.state.holdsDisplay(
 			window: windowState(closing: closing), allowed: looks.look.keepAwake ?? true, isLocked: isLocked)
 		if wanted, awake == nil {
-			awake = ProcessInfo.processInfo.beginActivity(
-				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대나 시계를 보여 주는 중")
+			awake = Self.holdDisplay()
 		} else if !wanted, let awake {
 			ProcessInfo.processInfo.endActivity(awake)
 			self.awake = nil

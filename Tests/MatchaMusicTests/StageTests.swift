@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 import MatchaCore
 import Metal
 import QuartzCore
@@ -430,6 +431,20 @@ private final class Quiet: Player {
 	#expect(stage.screen.isStage && stage.screen != .clock, "Esc out of the clock")
 	press(words, 53, "\u{1B}")
 	#expect(stage.screen == .start, "and then out of the stage")
+}
+
+// with the display put to sleep by hand, the Mac has to be free to sleep too
+@MainActor @Test func holdingTheDisplayDoesNotHoldTheMacItself() throws {
+	func held() -> [String] {
+		var all: Unmanaged<CFDictionary>?
+		IOPMCopyAssertionsByProcess(&all)
+		let mine = (all?.takeRetainedValue() as? [Int: [[String: Any]]])?[Int(getpid())] ?? []
+		return mine.compactMap { $0[kIOPMAssertionTypeKey] as? String }
+	}
+	let activity = StageController.holdDisplay()
+	defer { ProcessInfo.processInfo.endActivity(activity) }
+	#expect(held().contains("PreventUserIdleDisplaySleep"), "\(held())")
+	#expect(!held().contains("PreventUserIdleSystemSleep"), "\(held())")
 }
 
 // MARK: - the cover
