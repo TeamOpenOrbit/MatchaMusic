@@ -1,0 +1,387 @@
+import AppKit
+import MatchaCore
+import Synchronization
+import Testing
+
+@testable import MatchaMusic
+
+/// A player that only remembers what it was told.
+final class FakePlayer: Player {
+	let sent = Mutex([Command]())
+	let covers: [String: Data]
+
+	init(covers: [String: Data] = [:]) { self.covers = covers }
+
+	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
+	func start() async {}
+	func artwork(of id: String) async -> Data? { covers[id] }
+	func playlists() async -> [Playlist] { [Playlist(id: "00000000000000CC", name: "밤 산책", count: 12)] }
+	func send(_ command: Command) async { sent.withLock { $0.append(command) } }
+
+	/// Everything sent, once at least `count` commands have arrived.
+	func commands(_ count: Int = 0) async -> [Command] {
+		for _ in 0..<300 where sent.withLock({ $0.count < count }) { try? await Task.sleep(for: .milliseconds(10)) }
+		// and a moment for one too many
+		try? await Task.sleep(for: .milliseconds(30))
+		return sent.withLock { $0 }
+	}
+}
+
+/// Lyrics that arrive when the test says so.
+private final class SlowLyrics: Sendable {
+	let asked = Mutex([String: CheckedContinuation<[Line]?, Never>]())
+	let count = Mutex(0)
+
+	var source: LyricsSource {
+		{ track in
+			self.count.withLock { $0 += 1 }
+			return await withCheckedContinuation { reply in self.asked.withLock { $0[track.id] = reply } }
+		}
+	}
+
+	/// Waits until the song has been asked for.
+	func question(_ id: String) async {
+		for _ in 0..<300 where asked.withLock({ $0[id] == nil }) { try? await Task.sleep(for: .milliseconds(10)) }
+	}
+
+	func answer(_ id: String, _ lines: [Line]?) async {
+		await question(id)
+		guard let reply = asked.withLock({ $0.removeValue(forKey: id) }) else { return #expect(Bool(false), "\(id) was not asked") }
+		reply.resume(returning: lines)
+		try? await Task.sleep(for: .milliseconds(30))
+	}
+}
+
+func song(_ id: String, title: String? = nil, artist: String = "Demo Band") -> Track {
+	Track(id: id, title: title ?? "Song \(id)", artist: artist, album: "b", genre: "Pop", duration: 100)
+}
+
+private func playing(_ track: Track, at position: Double = 0) -> Playback {
+	.playing(track, position: position, readAt: .now)
+}
+
+@MainActor private func model(
+	_ lyrics: @escaping LyricsSource = { _ in nil }, player: any Player = FakePlayer(), retryAfter: Duration = .seconds(15)
+) -> StageModel {
+	let made = StageModel(player: player, lyrics: lyrics, retryAfter: retryAfter)
+	made.isShown = true
+	return made
+}
+
+@MainActor private func wait(until done: () -> Bool) async {
+	for _ in 0..<300 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
+@MainActor private func words(_ lyrics: Lyrics) -> [String] {
+	if case .words(let words) = lyrics { words.map(\.text) } else { [] }
+}
+
+private func line(_ text: String, _ start: Double) -> [Line] {
+	[Line(start: start, end: start + 2, words: [Word(text: text, start: start, end: start + 2)])]
+}
+
+// MARK: - lyrics
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aReplyForAnEarlierSongIsDropped() async {
+	let lyrics = SlowLyrics()
+	let stage = model(lyrics.source)
+	stage.update(playing(song("A")))
+	#expect(stage.lyrics == .loading && stage.screen == .art)
+	await lyrics.question("A")
+	stage.update(playing(song("B")))
+	await lyrics.answer("B", line("second", 1))
+	#expect(words(stage.lyrics) == ["second"])
+	await lyrics.answer("A", line("first", 1))
+	#expect(words(stage.lyrics) == ["second"], "the earlier song's lyrics must be dropped")
+	stage.update(playing(song("C")))
+	#expect(stage.lyrics == .loading && stage.screen == .art, "the words of the last song are gone at once")
+	await lyrics.answer("C", nil)
+	#expect(stage.lyrics == .none && stage.screen == .art)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aFailedLookupIsTriedAgain() async {
+	let tries = Mutex(0)
+	let stage = model(
+		{ _ in
+			if tries.withLock({ $0 += 1; return $0 }) == 1 { throw LRCLIBError.status(500) }
+			return line("again", 1)
+		}, retryAfter: .milliseconds(200))
+	stage.update(playing(song("A")))
+	await wait { stage.lyrics == .failed }
+	#expect(stage.lyrics == .failed && stage.screen == .art)
+	#expect(tries.withLock { $0 } == 1)
+	await wait { !words(stage.lyrics).isEmpty }
+	#expect(words(stage.lyrics) == ["again"] && tries.withLock { $0 } == 2)
+}
+
+@MainActor @Test func nothingIsAskedForAWindowThatIsNotThereOrAStageThatIsNotOpen() async {
+	let lyrics = SlowLyrics()
+	let stage = StageModel(player: FakePlayer(), lyrics: lyrics.source)
+	stage.update(playing(song("A")))
+	stage.isShown = true
+	await lyrics.answer("A", nil)
+	stage.isShown = false
+	stage.update(playing(song("B")))
+	stage.isShown = true
+	await lyrics.answer("B", nil)
+	// paused on the start screen: the title stays here
+	stage.update(.stopped)
+	stage.update(.paused(song("C"), at: 0))
+	try? await Task.sleep(for: .milliseconds(50))
+	#expect(lyrics.count.withLock { $0 } == 2)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theWordsTakeTheirPlaceJustBeforeTheyAreSung() async {
+	let stage = model { _ in line("late", 10) }
+	stage.update(playing(song("A"), at: 1))
+	await wait { !words(stage.lyrics).isEmpty }
+	#expect(stage.screen == .art)
+	// 10 - 0.6 - 0.05 = 9.35 s into the song
+	stage.update(playing(song("A"), at: 9.1))
+	#expect(stage.screen == .art)
+	try? await Task.sleep(for: .milliseconds(500))
+	#expect(stage.screen == .lyrics, "it moves over by itself")
+}
+
+// MARK: - the window
+
+private final class CountingWindow: StageWindow {
+	var fullScreen = 0
+	override func toggleFullScreen(_ sender: Any?) { fullScreen += 1 }
+}
+
+private final class Quiet: Player {
+	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
+	func start() async {}
+	func artwork(of id: String) async -> Data? { nil }
+	func playlists() async -> [Playlist] { [] }
+	func send(_ command: Command) async {}
+}
+
+@MainActor private func scratchLight() -> EdgeLight {
+	let name = "MatchaMusicTests.stage"
+	let defaults = UserDefaults(suiteName: name)!
+	defaults.removePersistentDomain(forName: name)
+	return EdgeLight(player: Quiet(), defaults: defaults)
+}
+
+/// A stage in a window that is never put on a display.
+@MainActor private func window(
+	_ player: FakePlayer = FakePlayer(), size: NSSize = NSSize(width: 1280, height: 800)
+) -> (CountingWindow, StageView, StageModel) {
+	_ = NSApplication.shared
+	let stage = model(player: player)
+	let view = StageView(model: stage, light: scratchLight())
+	let window = CountingWindow(stage: view, frame: NSRect(origin: .zero, size: size))
+	view.layoutSubtreeIfNeeded()
+	return (window, view, stage)
+}
+
+@MainActor private func show(_ view: StageView, _ playback: Playback) {
+	view.model.update(playback)
+	view.render()
+}
+
+@MainActor private func press(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
+	window.sendEvent(
+		NSEvent.keyEvent(
+			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+			characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
+}
+
+@MainActor private func shownControls(_ view: StageView) -> [Control] {
+	Control.allCases.filter { view.buttons[$0]!.isHidden == false }
+}
+
+@MainActor @Test func eachScreenHasItsButtons() {
+	let (_, view, stage) = window()
+	show(view, .closed)
+	#expect(shownControls(view) == [.light, .fullScreen, .action])
+	show(view, .denied)
+	#expect(shownControls(view) == [.light, .fullScreen, .action])
+	show(view, .stopped)
+	#expect(shownControls(view) == [.play, .playlists, .light, .fullScreen])
+	#expect(view.title.stringValue == "재생 중인 곡이 없습니다")
+	show(view, playing(song("A")))
+	#expect(shownControls(view) == [.back, .previous, .play, .next, .forward, .playlists, .light, .fullScreen])
+	stage.leave()
+	view.render()
+	#expect(shownControls(view) == [.cover, .back, .previous, .play, .next, .forward, .playlists, .light, .fullScreen])
+}
+
+@MainActor @Test func theButtonsAndKeysReachThePlayer() async {
+	let player = FakePlayer()
+	let (window, view, stage) = window(player)
+	show(view, playing(song("A")))
+	var expected: [Command] = []
+	for (control, command) in [
+		(Control.back, Command.seek(by: -15)), (.previous, .previous), (.play, .playPause), (.next, .next), (.forward, .seek(by: 15)),
+	] {
+		view.buttons[control]!.performClick(nil)
+		expected.append(command)
+		#expect(await player.commands(expected.count) == expected)
+	}
+	press(window, 49, " ")
+	#expect(await player.commands(6) == expected + [.playPause])
+
+	press(window, 53, "\u{1B}")
+	view.render()
+	#expect(stage.screen == .start)
+	view.buttons[.cover]!.performClick(nil)
+	#expect(stage.screen.isStage)
+
+	show(view, .closed)
+	press(window, 49, " ")
+	view.buttons[.action]!.performClick(nil)
+	#expect(await player.commands(7) == expected + [.playPause, .open], "Space tells a closed Music nothing")
+
+	var opened = 0
+	view.openSettings = { opened += 1 }
+	show(view, .denied)
+	view.buttons[.action]!.performClick(nil)
+	#expect(opened == 1)
+
+	// the Korean layout types a Hangul letter for F
+	press(window, 3, "ㄹ")
+	view.buttons[.fullScreen]!.performClick(nil)
+	#expect(window.fullScreen == 2)
+	press(window, 3, "f", modifiers: .command)
+	#expect(window.fullScreen == 2)
+}
+
+@MainActor @Test func aPlaylistPlaysWhenPicked() async throws {
+	let player = FakePlayer()
+	let (_, view, stage) = window(player)
+	show(view, playing(song("A")))
+	stage.leave()
+	let menu = view.playlistMenu(await player.playlists())
+	#expect(menu.items.map(\.title) == ["밤 산책"] && menu.items[0].badge?.stringValue == "12곡")
+	let item = menu.items[0]
+	NSApp.sendAction(try #require(item.action), to: item.target, from: item)
+	#expect(stage.screen.isStage, "picking music brings the stage back")
+	#expect(await player.commands(1) == [.play(playlist: "00000000000000CC")])
+	#expect(view.playlistMenu([]).items.map(\.title) == ["플레이리스트가 없습니다"])
+	#expect(view.playlistMenu(nil).items.map(\.title) == ["플레이리스트를 불러오지 못했습니다"])
+}
+
+@MainActor private func tabbed(_ window: NSWindow, times: Int) -> [String] {
+	window.makeFirstResponder(nil)
+	return (0..<times).map { _ in
+		press(window, 48, "\t")
+		return (window.firstResponder as? NSButton)?.accessibilityLabel() ?? "-"
+	}
+}
+
+@MainActor @Test func tabReachesEveryControlAndSpacePressesIt() async {
+	let player = FakePlayer()
+	let (window, view, stage) = window(player)
+	show(view, playing(song("A")))
+	stage.leave()
+	view.render()
+	let names = ["무대로 돌아가기", "15초 뒤로", "이전 곡", "일시정지", "다음 곡", "15초 앞으로", "플레이리스트", "테두리 빛 끄기", "전체 화면"]
+	#expect(tabbed(window, times: 10) == names + [names[0]])
+	press(window, 48, "\t", modifiers: .shift)
+	#expect((window.firstResponder as? StageButton)?.control == .fullScreen, "Shift-Tab goes back")
+	window.makeFirstResponder(nil)
+	for _ in 0..<5 { press(window, 48, "\t") }
+	#expect((window.firstResponder as? StageButton)?.control == .next)
+	press(window, 49, " ")
+	#expect(await player.commands(1) == [.next], "Space presses the button that has the keyboard, not play")
+
+	show(view, .closed)
+	#expect(tabbed(window, times: 3).sorted() == ["음악 앱 열기", "전체 화면", "테두리 빛 끄기"].sorted())
+}
+
+/// Role and name of everything VoiceOver finds, in order.
+@MainActor private func tree(_ element: Any, depth: Int = 0) -> [String] {
+	guard let element = element as? any NSAccessibilityProtocol else { return [] }
+	var found: [String] = []
+	if element.isAccessibilityElement(), let role = element.accessibilityRole() {
+		let name = element.accessibilityLabel() ?? (element.accessibilityValue() as? String) ?? ""
+		found.append("\(role.rawValue) \(name)")
+	}
+	for child in element.accessibilityChildren() ?? [] { found += tree(child, depth: depth + 1) }
+	return found
+}
+
+@MainActor @Test func everyControlIsNamedForVoiceOver() {
+	let (_, view, stage) = window()
+	for playback in [Playback.closed, .denied, .stopped, playing(song("A"))] {
+		show(view, playback)
+		let found = tree(view)
+		if ProcessInfo.processInfo.environment["MATCHA_PICTURES"] != nil { print("== \(playback)\n" + found.joined(separator: "\n")) }
+		let buttons = found.filter { $0.hasPrefix("AXButton") }
+		#expect(buttons.count == shownControls(view).count, "\(found)")
+		let names = Set(shownControls(view).map { "AXButton " + (view.buttons[$0]!.accessibilityLabel() ?? "") })
+		#expect(Set(buttons) == names && !names.contains("AXButton "), "\(found)")
+		#expect(shownControls(view).allSatisfy { view.buttons[$0]!.toolTip?.isEmpty == false })
+	}
+	stage.leave()
+	view.render()
+	#expect(tree(view).contains("AXButton 무대로 돌아가기") && tree(view).contains("AXStaticText Song A"))
+}
+
+@MainActor @Test func theStageRestsAfterAWhileAndOnlyThere() {
+	let (window, view, stage) = window()
+	show(view, playing(song("A")))
+	view.settle()
+	#expect(view.isResting && view.buttons[.play]!.alphaValue == 0 && view.title.alphaValue == 0 && view.art.alphaValue == 1)
+	press(window, 0, "a")
+	#expect(!view.isResting && view.buttons[.play]!.alphaValue == 1 && view.title.alphaValue == 1)
+	window.makeFirstResponder(view.buttons[.next])
+	view.settle()
+	#expect(!view.isResting, "a button with the keyboard stays")
+	window.makeFirstResponder(nil)
+	show(view, .paused(song("A"), at: 3))
+	#expect(view.art.alphaValue == 0.6 && view.buttons[.play]!.alphaValue == 1)
+	stage.leave()
+	view.render()
+	view.settle()
+	#expect(!view.isResting && view.art.alphaValue == 1, "the start screen stays as it is")
+}
+
+@MainActor @Test func theStageNeverCutsIntoTyping() {
+	#expect(StageController.comesForward(frontmost: "com.apple.Music", secondsSinceKey: 0.1))
+	#expect(StageController.comesForward(frontmost: "com.apple.dt.Xcode", secondsSinceKey: 40))
+	#expect(!StageController.comesForward(frontmost: "com.apple.dt.Xcode", secondsSinceKey: 1))
+}
+
+@MainActor @Test func theStageWindowCanTakeTheDisplay() {
+	let (window, _, _) = window()
+	#expect(window.canBecomeKey && window.styleMask.contains(.titled) && window.collectionBehavior.contains(.fullScreenPrimary))
+	#expect(window.level.rawValue < LightPanel(frame: .zero).level.rawValue)
+}
+
+// MARK: - the demo
+
+@Test(.timeLimit(.minutes(1))) func theDemoAnswersEveryButton() async {
+	let demo = DemoPlayer()
+	var states = demo.playback.makeAsyncIterator()
+	await demo.start()
+	func next(after command: Command) async -> Playback {
+		await demo.send(command)
+		return await states.next()!
+	}
+	#expect(await states.next()?.track == DemoPlayer.songs[0].track)
+	guard case .paused = await next(after: .playPause) else { return #expect(Bool(false), "no pause") }
+	#expect(await next(after: .seek(by: 15)).position(at: .now) >= 15)
+	#expect(await next(after: .seek(by: -100)).position(at: .now) == 0)
+	#expect(await next(after: .next).track == DemoPlayer.songs[1].track)
+	#expect(await next(after: .previous).track == DemoPlayer.songs[0].track)
+	#expect(await next(after: .previous).track == DemoPlayer.songs[2].track)
+	let lists = await demo.playlists()
+	#expect(lists.map(\.count) == [3, 1])
+	guard case .playing = await next(after: .play(playlist: lists[1].id)) else { return #expect(Bool(false), "no play") }
+	#expect(await next(after: .next) == .stopped, "a list of one song ends")
+	#expect(await next(after: .playPause).track == DemoPlayer.songs[2].track)
+}
+
+@Test func theDemoLyricsHaveBothLanguagesABreakAndASongWithout() throws {
+	let songs = DemoPlayer.songs.map { DemoPlayer.lines(for: $0.track).map(sungWords) }
+	let english = try #require(songs[0])
+	let korean = try #require(songs[1])
+	#expect(songs[2] == nil)
+	#expect(english.contains { $0.text.hasPrefix("kettle") } && korean.contains { $0.text.hasPrefix("등불") })
+	#expect(artAt(english, at: 2).art && artAt(english, at: 24).art && !artAt(english, at: 31).art)
+	#expect(!artAt(korean, at: 3).art)
+}
