@@ -4,7 +4,7 @@ enum Control: CaseIterable {
 	/// The cover on the start screen, which leads back to the stage.
 	case cover
 	case back, previous, play, next, forward
-	case playlists, light, style, settings, fullScreen
+	case playlists, light, style, settings, clock, fullScreen
 	/// The one button of a message.
 	case action
 }

@@ -19,6 +19,28 @@ public func quietAt(_ words: [Word], _ index: Int?, at time: Double, until lead:
 	return to - from > longBreak && time >= from + (index == nil ? 0 : quietDelay) && time < to - lead
 }
 
+/// Song seconds between which the cover may be dust, for the break that `time` is in: after the cover
+/// has taken its place in the middle, and whole again before it steps aside. A song without timed
+/// words has no breaks, and what follows the last word ends with the song.
+public func dustSpan(_ words: [Word], at time: Double, duration: Double) -> ClosedRange<Double>? {
+	guard !words.isEmpty else { return nil }
+	let index = wordIndex(words, at: time)
+	let next = index.map { $0 + 1 } ?? 0
+	let from = index.map { words[$0].end } ?? 0
+	let to = next < words.count ? words[next].start : duration
+	guard to - from > longBreak, time >= from, time < to else { return nil }
+	return (from + (index == nil ? 0 : quietDelay) + stageMove)...(to - stageMove)
+}
+
+private let scatterTime = 2.0
+private let gatherTime = 1.4
+
+/// How far the cover has turned to dust at `time`: 0 is whole, 1 is all dust.
+public func dustAt(_ time: Double, in span: ClosedRange<Double>) -> Double {
+	let x = max(min((time - span.lowerBound) / scatterTime, (span.upperBound - time) / gatherTime, 1), 0)
+	return x * x * (3 - 2 * x)
+}
+
 /// The first word that may be on stage: the words before a break are gone once it is over.
 public func floorAt(_ words: [Word], at time: Double) -> Int {
 	words.indices.last { followsBreak(words, $0) && time >= words[$0].start - breakEnd } ?? 0

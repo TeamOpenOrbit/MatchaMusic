@@ -52,11 +52,10 @@ final class WordsWindow: NSWindow {
 
 	func render() {
 		let look = looks.look
-		let screen = model.screen
 		let playback = model.state.playback
 		lyrics.frame = bounds
 		lyrics.alphaValue = model.state.isDimmed ? 0.6 : 1
-		guard bounds.height > 0, screen == .lyrics, case .words(let words) = model.lyrics, let playback, let track = playback.track else {
+		guard bounds.height > 0, model.isSinging, case .words(let words) = model.lyrics, let playback, let track = playback.track else {
 			lyrics.isHidden = true
 			return
 		}

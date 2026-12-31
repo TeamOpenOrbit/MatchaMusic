@@ -160,7 +160,14 @@ final class LyricView: NSView {
 
 	var kind: LyricStyleKind { didSet { if kind != oldValue { rebuild() } } }
 	/// The rectangle the lyrics may use, in heights of this view, from its top left.
-	var area: CGRect { didSet { if area != oldValue { rebuild() } } }
+	var area: CGRect {
+		didSet {
+			guard area != oldValue else { return }
+			rebuild()
+			// the words move to their new place, and must not blink away on the way
+			waits = true
+		}
+	}
 	/// What `pickColors` gives for the cover, the strongest first.
 	var colors: [SIMD3<Float>] { didSet { if colors != oldValue { scene?.recolor(colors, look: look); redraw() } } }
 	/// The person's settings. The style is `kind`'s to say.
