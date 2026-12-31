@@ -35,6 +35,8 @@ import MatchaCore
 		lyrics.wantsLayer = true
 		mark.imageScaling = .scaleProportionallyUpOrDown
 		mark.contentTintColor = NSColor(white: 1, alpha: 0.55)
+		// decoration: VoiceOver would read the symbol's English name
+		mark.cell?.setAccessibilityElement(false)
 		for label in [title, artist] {
 			label.isSelectable = false
 			label.wantsLayer = true

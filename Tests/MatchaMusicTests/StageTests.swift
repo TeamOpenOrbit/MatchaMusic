@@ -311,6 +311,7 @@ private final class Quiet: Player {
 		let found = tree(view)
 		if ProcessInfo.processInfo.environment["MATCHA_PICTURES"] != nil { print("== \(playback)\n" + found.joined(separator: "\n")) }
 		let buttons = found.filter { $0.hasPrefix("AXButton") }
+		#expect(!found.contains { $0.hasPrefix("AXImage") }, "\(found)")
 		#expect(buttons.count == shownControls(view).count, "\(found)")
 		let names = Set(shownControls(view).map { "AXButton " + (view.buttons[$0]!.accessibilityLabel() ?? "") })
 		#expect(Set(buttons) == names && !names.contains("AXButton "), "\(found)")
