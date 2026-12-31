@@ -47,12 +47,12 @@ private func words(_ texts: [String], every: Double = 0.5) -> [Word] {
 }
 
 private func scene(
-	_ words: [Word], kind: LyricStyleKind = .stack, size: CGSize, colors: [SIMD3<Float>] = berry, shape: BoxShape = .plain,
+	_ words: [Word], kind: LyricStyleKind = .stack, size: CGSize, colors: [SIMD3<Float>] = berry, look: Look = Look(),
 	reduceMotion: Bool = false
 ) throws -> LyricScene {
 	LyricScene(
 		LyricSong(words: words, genre: "pop", seed: 5), colors: colors, kind: kind, area: lyricArea(size.width / size.height),
-		size: size, shape: shape, reduceMotion: reduceMotion, renderer: try #require(LyricRenderer()))
+		size: size, look: look, reduceMotion: reduceMotion, renderer: try #require(LyricRenderer()))
 }
 
 private func placed(
