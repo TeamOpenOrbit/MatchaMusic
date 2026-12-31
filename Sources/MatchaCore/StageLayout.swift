@@ -85,10 +85,11 @@ public struct StageLayout: Equatable, Sendable {
 				tools = CGPoint(x: w / 2, y: 0.956 * h)
 			}
 		case .clock:
-			date = band(0.8 * w, top: 0.12 * h - 0.018 * unit, height: 0.036 * unit)
+			// as on the lock screen of a Mac, with the words large below as its wallpaper
+			date = band(0.8 * w, top: 0.105 * h - 0.018 * unit, height: 0.036 * unit)
 			// the height of the digits
-			clock = band(0.9 * w, top: 0.15 * h, height: 0.1 * h)
-			lyrics = band(min(0.86 * w, 1.15 * h), top: 0.29 * h, height: 0.5 * h)
+			clock = band(0.9 * w, top: 0.135 * h, height: 0.12 * h)
+			lyrics = band(min(0.92 * w, 1.5 * h), top: 0.3 * h, height: 0.54 * h)
 			transport = CGPoint(x: w / 2, y: 0.885 * h)
 			tools = CGPoint(x: w / 2, y: 0.956 * h)
 		case .closed, .denied:

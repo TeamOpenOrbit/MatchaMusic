@@ -40,6 +40,11 @@ public struct StageState: Equatable, Sendable {
 		if playback?.track != nil { isOpen = true }
 	}
 
+	/// Somebody may be looking without touching the Mac: a song on the stage, or the clock with or without one.
+	public var isWatched: Bool {
+		if case .playing = playback { isClock || isOpen } else { isClock }
+	}
+
 	/// The button and the C key. The clock shows the words, so it opens the stage, and back there it goes.
 	public mutating func toggleClock() {
 		isClock.toggle()

@@ -159,7 +159,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	try expect({ _ in }, { try click(panel, "외장 모니터에 빛 띄우기") }, "the last screen stays")
 	try expect({ $0.lyricScreens = ["A", "B"] }, { try click(panel, "외장 모니터에 가사 띄우기") }, "lyric screens")
 
-	try expect({ $0.keepAwake = false }, { try toggle(panel, "재생 중 화면 켜 두기") }, "awake")
+	try expect({ $0.keepAwake = false }, { try toggle(panel, "화면 켜 두기") }, "awake")
 	try toggle(panel, "로그인할 때 열기")
 	#expect(mac.opensAtLogin)
 

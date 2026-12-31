@@ -328,7 +328,8 @@ import MatchaCore
 		let level: CGFloat = model.state.isDimmed ? 0.6 : 1
 		art.alphaValue = level
 		dust.alphaValue = level
-		lyrics.alphaValue = level
+		// behind the clock the words are the wallpaper
+		lyrics.alphaValue = screen == .clock ? 0.8 * level : level
 		let gone = isResting && screen?.isStage == true
 		title.alphaValue = gone ? 0 : level
 		artist.alphaValue = gone ? 0 : level

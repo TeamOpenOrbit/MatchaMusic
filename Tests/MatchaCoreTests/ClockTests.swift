@@ -37,6 +37,21 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 	#expect(state.screen(art: false) == .start)
 }
 
+@Test func theDisplayStaysOnForTheClockAndForASongOnTheStage() {
+	var state = StageState()
+	#expect(!state.isWatched)
+	state.toggleClock()
+	#expect(state.isWatched, "without music too")
+	state.update(.paused(song("A"), at: 1))
+	#expect(state.isWatched)
+	state.leave()
+	#expect(!state.isWatched, "a paused stage lets the display sleep")
+	state.update(playing("A"))
+	#expect(state.isWatched)
+	state.leave()
+	#expect(!state.isWatched)
+}
+
 @Test func theNextMinuteIsTheNextFullOne() {
 	let day = Date(timeIntervalSince1970: 1_798_720_860)  // 2026-12-31 12:41:00 UTC
 	#expect(nextMinute(after: day) == day + 60)
@@ -104,5 +119,5 @@ private func word(_ start: Double, _ end: Double) -> Word { Word(text: "la", sta
 		#expect(CGRect(origin: .zero, size: size).contains(part), "\(i)")
 		for other in parts.dropFirst(i + 1) { #expect(!part.intersects(other), "\(part) \(other)") }
 	}
-	#expect(abs(layout.date.midY - 0.12 * size.height) < 1 && layout.clock.minY == 0.15 * size.height && layout.cover.isNull)
+	#expect(layout.date.maxY < layout.clock.minY && layout.clock.maxY < layout.lyrics.minY && layout.cover.isNull)
 }

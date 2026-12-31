@@ -64,7 +64,7 @@ class StageWindow: NSWindow {
 }
 
 /// Opens the stage window, keeps the app where it can be found while it is open, and keeps the
-/// display awake while music plays on it.
+/// display awake while music plays on it or it is a clock.
 @MainActor final class StageController: NSObject, NSWindowDelegate {
 	let model: StageModel
 	private let light: EdgeLight
@@ -78,6 +78,8 @@ class StageWindow: NSWindow {
 	private var isDismissed = false
 	private var isStarted = false
 	private var awake: (any NSObjectProtocol)?
+	/// The Mac's own lock screen covers the stage.
+	private var isLocked = false
 
 	init(model: StageModel, light: EdgeLight) {
 		self.model = model
@@ -98,6 +100,9 @@ class StageWindow: NSWindow {
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(systemChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
+		for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+			DistributedNotificationCenter.default().addObserver(self, selector: #selector(lockChanged), name: .init(name), object: nil)
+		}
 		for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
 			NotificationCenter.default.addObserver(self, selector: #selector(hiddenChanged), name: name, object: nil)
 		}
@@ -238,16 +243,22 @@ class StageWindow: NSWindow {
 	}
 
 	private func keepAwake(closing: Bool = false) {
-		let playing = if case .playing = model.state.playback { true } else { false }
+		// this holds off idle sleep only: closing the lid still puts the Mac to sleep
 		let wanted =
-			playing && looks.look.keepAwake ?? true && model.state.isOpen && !closing && !NSApp.isHidden && window?.isVisible == true
+			model.state.isWatched && looks.look.keepAwake ?? true && !isLocked && !closing && !NSApp.isHidden
+			&& window?.isVisible == true && window?.isMiniaturized != true
 		if wanted, awake == nil {
 			awake = ProcessInfo.processInfo.beginActivity(
-				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대에서 음악 재생 중")
+				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대나 시계를 보여 주는 중")
 		} else if !wanted, let awake {
 			ProcessInfo.processInfo.endActivity(awake)
 			self.awake = nil
 		}
+	}
+
+	@objc private func lockChanged(_ notification: Notification) {
+		isLocked = notification.name.rawValue == "com.apple.screenIsLocked"
+		keepAwake()
 	}
 
 	func windowWillClose(_ notification: Notification) {

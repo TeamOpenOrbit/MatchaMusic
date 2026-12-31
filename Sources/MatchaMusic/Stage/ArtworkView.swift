@@ -95,8 +95,9 @@ import MatchaCore
 		backdrop.frame = bounds
 		vignette.frame = bounds
 		scrim.frame = CGRect(x: 0, y: bounds.height * 0.72, width: bounds.width, height: bounds.height * 0.28)
-		backdrop.opacity = carded ? 1 : 0
-		vignette.opacity = carded ? 1 : 0
+		// under the clock it is a wallpaper, dark enough for words in the same colours
+		backdrop.opacity = carded ? 1 : screen == .clock ? 0.45 : 0
+		vignette.opacity = carded || screen == .clock ? 1 : 0
 		scrim.opacity = screen == .art ? 1 : 0
 
 		let hasCover = !layout.cover.isNull
