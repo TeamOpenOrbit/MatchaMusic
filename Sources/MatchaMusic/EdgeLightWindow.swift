@@ -7,6 +7,9 @@ import QuartzCore
 /// nobody can see it.
 @MainActor @Observable final class EdgeLight: NSObject {
 	static let key = "edgeLight"
+	static let rateKey = "edgeLightFrameRate"
+	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
+	static let frameRates = [30, 60]
 	/// Before any song has given a colour.
 	private static let matcha = SIMD3<Float>(0.66, 0.83, 0.44)
 
@@ -16,6 +19,12 @@ import QuartzCore
 		didSet {
 			defaults.set(isOn, forKey: Self.key)
 			apply()
+		}
+	}
+	var frameRate: Int {
+		didSet {
+			defaults.set(frameRate, forKey: Self.rateKey)
+			windows.forEach { $0.frameRate = frameRate }
 		}
 	}
 	var reduceMotion = false { didSet { apply() } }
@@ -36,6 +45,8 @@ import QuartzCore
 		self.player = player
 		self.defaults = defaults
 		isOn = defaults.object(forKey: Self.key) == nil || defaults.bool(forKey: Self.key)
+		let saved = defaults.integer(forKey: Self.rateKey)
+		frameRate = Self.frameRates.contains(saved) ? saved : 30
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
@@ -122,6 +133,7 @@ import QuartzCore
 		windows = NSScreen.screens.compactMap { screen in
 			LightWindow(screen: screen, renderer: renderer) { [weak self] window, time in self?.draw(window, at: time) }
 		}
+		windows.forEach { $0.frameRate = frameRate }
 		apply()
 	}
 
@@ -212,10 +224,15 @@ final class LightPanel: NSPanel {
 		panel.contentView = view
 		panel.setFrame(screen.frame, display: false)
 		link = view.displayLink(target: self, selector: #selector(tick))
-		// the light is soft enough that 30 frames a second look the same as 60, and they cost half the CPU
-		link?.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
 		link?.isPaused = true
 		link?.add(to: .main, forMode: .common)
+	}
+
+	var frameRate = 30 {
+		didSet {
+			let rate = Float(frameRate)
+			link?.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
+		}
 	}
 
 	func run() {
