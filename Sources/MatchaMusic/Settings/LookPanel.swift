@@ -730,12 +730,9 @@ final class LookPanel: NSPanel {
 	}
 
 	func focus(backwards: Bool) {
-		let order = stops
-		guard !order.isEmpty else { return }
-		let now = order.firstIndex { $0 === window?.firstResponder }
-		let next = now.map { ($0 + (backwards ? -1 : 1) + order.count) % order.count } ?? (backwards ? order.count - 1 : 0)
-		window?.makeFirstResponder(order[next])
-		order[next].scrollToVisible(order[next].bounds.insetBy(dx: 0, dy: -12))
+		guard let next = stops.tabStop(after: window?.firstResponder, backwards: backwards) else { return }
+		window?.makeFirstResponder(next)
+		next.scrollToVisible(next.bounds.insetBy(dx: 0, dy: -12))
 	}
 
 	/// Space and Return.

@@ -380,10 +380,8 @@ import MatchaCore
 	/// the system's keyboard navigation turned on.
 	func focusButton(backwards: Bool) {
 		let order = Control.allCases.compactMap { buttons[$0] }.filter { !$0.isHidden }
-		guard !order.isEmpty else { return }
-		let now = order.firstIndex { $0 === window?.firstResponder }
-		let next = now.map { ($0 + (backwards ? -1 : 1) + order.count) % order.count } ?? (backwards ? order.count - 1 : 0)
-		window?.makeFirstResponder(order[next])
+		guard let next = order.tabStop(after: window?.firstResponder, backwards: backwards) else { return }
+		window?.makeFirstResponder(next)
 	}
 
 	override func viewDidMoveToWindow() {
@@ -487,5 +485,13 @@ import MatchaCore
 	@objc private func picked(_ item: NSMenuItem) {
 		guard let id = item.representedObject as? String else { return }
 		model.play(playlist: id)
+	}
+}
+
+extension Array where Element: NSView {
+	/// Where Tab goes from `current`, round the ends; nil when there is nowhere to go.
+	@MainActor func tabStop(after current: NSResponder?, backwards: Bool) -> Element? {
+		guard let now = firstIndex(where: { $0 === current }) else { return backwards ? last : first }
+		return self[(now + (backwards ? -1 : 1) + count) % count]
 	}
 }
