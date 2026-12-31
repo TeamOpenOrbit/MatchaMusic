@@ -710,7 +710,9 @@ final class LookPanel: NSPanel {
 				let ids = builtFor.map(\.id)
 				var chosen = Set(chosenScreens(looks.look[keyPath: path], of: ids, automatic: automatic()))
 				if box.state == .on { chosen.insert(display.id) } else { chosen.remove(display.id) }
-				if !chosen.isEmpty { looks.change { $0[keyPath: path] = ids.filter(chosen.contains) } }
+				// the choice of a display that is away now stands for when it is back
+				let away = (looks.look[keyPath: path] ?? []).filter { !ids.contains($0) }
+				if !chosen.isEmpty { looks.change { $0[keyPath: path] = ids.filter(chosen.contains) + away } }
 			}
 			name(box, "\(display.name)에 \(what) 띄우기")
 			refreshers.append { [unowned self] in
