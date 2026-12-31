@@ -461,7 +461,6 @@ private final class Quiet: Player {
 		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
 			pixelFormat: .bgra8Unorm, width: Int(view.bounds.width), height: Int(view.bounds.height), mipmapped: false)
 		descriptor.usage = [.renderTarget, .shaderRead]
-		descriptor.storageMode = .shared
 		guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue(),
 			let texture = device.makeTexture(descriptor: descriptor), let layer = view.layer
 		else { return nil }
@@ -479,9 +478,7 @@ private final class Quiet: Player {
 		renderer.render()
 		renderer.endFrame()
 		// after what the renderer has committed
-		let done = commands.makeCommandBuffer()!
-		done.commit()
-		done.waitUntilCompleted()
+		finish(commands.makeCommandBuffer()!, reading: texture)
 		var pixel = [UInt8](repeating: 0, count: 4)
 		texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(Int(at.x), Int(at.y), 1, 1), mipmapLevel: 0)
 		return [Int(pixel[2]), Int(pixel[1]), Int(pixel[0])]

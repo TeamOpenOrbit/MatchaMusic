@@ -22,8 +22,16 @@ func target(_ size: CGSize, _ renderer: LyricRenderer) throws -> MTLTexture {
 	let descriptor = MTLTextureDescriptor.texture2DDescriptor(
 		pixelFormat: LyricRenderer.format, width: Int(size.width), height: Int(size.height), mipmapped: false)
 	descriptor.usage = .renderTarget
-	descriptor.storageMode = .shared
 	return try #require(renderer.device.makeTexture(descriptor: descriptor))
+}
+
+/// Runs `commands` and has the CPU's copy of `texture` follow: on an Intel Mac it is not the GPU's own.
+func finish(_ commands: MTLCommandBuffer, reading texture: MTLTexture) {
+	let copy = commands.makeBlitCommandEncoder()!
+	copy.synchronize(resource: texture)
+	copy.endEncoding()
+	commands.commit()
+	commands.waitUntilCompleted()
 }
 
 func read(_ texture: MTLTexture) -> Picture {
@@ -36,8 +44,7 @@ func read(_ texture: MTLTexture) -> Picture {
 func render(_ scene: LyricScene, _ placed: [Placed], at time: Double, into texture: MTLTexture) throws -> Picture {
 	let commands = try #require(scene.commandBuffer())
 	#expect(scene.draw(placed, at: time, into: texture, with: commands, wait: true))
-	commands.commit()
-	commands.waitUntilCompleted()
+	finish(commands, reading: texture)
 	#expect(commands.status == .completed)
 	return read(texture)
 }
