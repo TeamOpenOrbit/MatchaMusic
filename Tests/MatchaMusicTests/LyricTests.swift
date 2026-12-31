@@ -158,6 +158,63 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	#expect(green > 1000)
 }
 
+private let sung = [
+	["so", "it", "is", "love"], ["we", "never", "knew", "everything"], ["너의", "목소리가", "밤하늘을", "물들이는데"],
+]
+
+/// The pictures of the boxes as they are drawn, real letters and all, on a wide screen and a tall one.
+@Test(arguments: [LyricStyleKind.stack, .bent], BoxShape.allCases)
+func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) throws {
+	let renderer = try #require(LyricRenderer())
+	for (screen, list, size) in [CGSize(width: 864, height: 558), CGSize(width: 540, height: 960)].flatMap({ screen in
+		sung.flatMap { list in [1, 1.4].map { (screen, list, $0) } }
+	}) {
+		let aspect = screen.width / screen.height
+		var area = StageLayout(.lyrics, size: screen).lyrics
+			.applying(CGAffineTransform(scaleX: 1 / screen.height, y: 1 / screen.height))
+		// a larger size has more room to the right, as `LyricArea` gives it
+		if size > 1 { area.size.width = max(area.width, min(area.width * size, 0.97 * aspect - area.minX)) }
+		var look = Look()
+		look.shape = shape
+		if size > 1 { look.size = size }
+		let list = words(list, every: 1)
+		let shown = LyricScene(
+			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: screen, look: look,
+			reduceMotion: false, renderer: renderer)
+		for (i, word) in list.enumerated() {
+			let time = word.start + 0.5
+			let placed = shown.layout(at: time)
+			let box = try #require(shown.prepare(placed, at: time, wait: true)[i]?.box).rect
+			let at = try #require(placed.last { $0.role == .word && $0.id == i })
+			func zoomed(_ value: Float, _ middle: CGFloat) -> CGFloat { middle + (CGFloat(value) - middle) * size }
+			// a box picture has two pixels of nothing around it
+			let slack = 4 / screen.height
+			let name = "\(word.text) on \(Int(screen.width))x\(Int(screen.height)) x\(size)"
+			#expect(zoomed(at.center.x + box.x * at.height, area.midX) >= area.minX - slack, "\(name) left")
+			#expect(zoomed(at.center.x + (box.x + box.z) * at.height, area.midX) <= area.maxX + slack, "\(name) right")
+			#expect(zoomed(at.center.y + box.y * at.height, area.midY) >= area.minY - slack, "\(name) top")
+			#expect(zoomed(at.center.y + (box.y + box.w) * at.height, area.midY) <= area.maxY + slack, "\(name) bottom")
+		}
+	}
+}
+
+@Test(arguments: [LyricStyleKind.stack, .bent]) func thePlainLookKeepsItsSize(_ kind: LyricStyleKind) throws {
+	let size = CGSize(width: 1728, height: 1117)
+	let area = StageLayout(.lyrics, size: size).lyrics.applying(CGAffineTransform(scaleX: 1 / size.height, y: 1 / size.height))
+	for list in sung {
+		let list = words(list, every: 1)
+		let shown = LyricScene(
+			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: size,
+			reduceMotion: false, renderer: try #require(LyricRenderer()))
+		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth))
+		for word in list {
+			for (now, then) in zip(shown.layout(at: word.start + 0.5), bare.layout(at: word.start + 0.5)) {
+				#expect(now.height >= 0.97 * then.height, "\(now.text): \(now.height) from \(then.height)")
+			}
+		}
+	}
+}
+
 @Test(arguments: LyricStyleKind.allCases) func theTexturesOfALongSongStayUnderTheBudget(_ kind: LyricStyleKind) throws {
 	let pool = [
 		"I", "love", "the", "midnight", "supercalifragilisticexpialidocious", "목소리가", "물들여", "君の", "声が", "rain",

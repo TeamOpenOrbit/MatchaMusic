@@ -30,6 +30,19 @@ public struct Placed: Equatable, Sendable {
 	public var end = SIMD2<Float>.zero
 }
 
+/// How far a word's box and letters reach, in ascender heights: the box past each end of the word and
+/// above and below its middle, the letters below their baseline. All zero for a word without a box.
+public struct Reach: Equatable, Sendable {
+	public var side, above, below, under: Float
+
+	public init(side: Float = 0, above: Float = 0, below: Float = 0, under: Float = 0) {
+		self.side = side
+		self.above = above
+		self.below = below
+		self.under = under
+	}
+}
+
 public struct Stage: Sendable {
 	/// The rectangle the lyrics may use, in screen heights.
 	public let area: CGRect
@@ -44,10 +57,12 @@ public struct Stage: Sendable {
 	/// The size the person asked for. A style that fills its area takes it into account above 1; the
 	/// picture is zoomed to it as a whole besides.
 	public let size: Float
+	/// What the box of a word adds around it, which the styles that have boxes keep inside the area.
+	public let reach: @Sendable (String) -> Reach
 
 	public init(
 		area: CGRect, seed: UInt64, still: Bool = false, icons: Bool = true, size: Float = 1,
-		width: @escaping @Sendable (String) -> Float
+		width: @escaping @Sendable (String) -> Float, reach: @escaping @Sendable (String) -> Reach = { _ in Reach() }
 	) {
 		self.area = area
 		self.seed = seed
@@ -55,6 +70,7 @@ public struct Stage: Sendable {
 		self.icons = icons
 		self.size = size
 		self.width = width
+		self.reach = reach
 	}
 }
 
@@ -130,6 +146,7 @@ struct Song: Sendable {
 	let floors: [Int]
 	/// Width of each word and, beside it, its icon, at ascender height 1.
 	let widths: [Float]
+	let reaches: [Reach]
 	let icons: [String?]
 	/// -1 when the icon stands left of its word, 1 when right.
 	let sides: [Float]
@@ -146,6 +163,7 @@ struct Song: Sendable {
 			return floor
 		}
 		widths = words.map { .maximum(0.1, stage.width($0.text)) }
+		reaches = words.map { stage.reach($0.text) }
 		icons = words.map { stage.icons ? iconFor($0.text) : nil }
 		sides = words.indices.map { roll(stage.seed, $0, 1) < 0.5 ? -1 : 1 }
 	}
@@ -156,6 +174,33 @@ struct Song: Sendable {
 	/// The x of the word when word and icon are centred together on `middle`.
 	func wordX(_ i: Int, middle: Float, height: Float) -> Float {
 		icons[i] == nil ? middle : middle - sides[i] * (gap + 1) * height / 2
+	}
+
+	/// How far the box, or the icon where it reaches farther, stands out past each end of the word.
+	private func overhang(_ i: Int) -> (left: Float, right: Float) {
+		let side = reaches[i].side
+		let icon = icons[i] == nil ? 0 : gap + 1
+		return (max(side, sides[i] < 0 ? icon : 0), max(side, sides[i] > 0 ? icon : 0))
+	}
+
+	/// The same as `wordX`, moved no farther than it takes to keep the box and the icon in `area`.
+	func wordX(_ i: Int, middle: Float, height: Float, in area: CGRect) -> Float {
+		let (left, right) = overhang(i)
+		let half = widths[i] / 2
+		let x = min(wordX(i, middle: middle, height: height), Float(area.maxX) - (half + right) * height)
+		return max(x, Float(area.minX) + (half + left) * height)
+	}
+
+	/// The tallest word `i` can be with its box and its icon still in `area`.
+	func tallest(_ i: Int, in area: CGRect) -> Float {
+		let (left, right) = overhang(i)
+		return min(Float(area.width) / (widths[i] + left + right), Float(area.height) / (reaches[i].above + reaches[i].below))
+	}
+
+	/// How far under the middle of the row above the middle of the sung word has to be, for its box to
+	/// clear the letters there.
+	func clearance(under upper: Int, height: Float, of sung: Int, height sungHeight: Float) -> Float {
+		(0.5 + reaches[upper].under) * height + reaches[sung].above * sungHeight
 	}
 
 	/// The last word that has started; -1 before the first.
@@ -174,7 +219,7 @@ struct Song: Sendable {
 	/// so overlapping words stay continuous and nothing has to be remembered between frames.
 	func layout(
 		at time: Double, rows: Int, duration: Double, fade: Double, bend: Float, ease: (Double) -> Float,
-		settled: (Int) -> [Spot], entry: (_ landing: Spot, _ rise: Float) -> Spot
+		settled: (Int) -> [Spot], entry: (_ word: Int, _ landing: Spot, _ rise: Float) -> Spot
 	) -> [Placed] {
 		let k = started(by: time)
 		if k < 0 { return [] }
@@ -222,7 +267,7 @@ struct Song: Sendable {
 		/// The same for any i: before word j it waits at its entry, after leaving it stays where it was.
 		func key(_ j: Int, _ i: Int) -> Spot {
 			if i >= j { return spot(j, after: min(i, j + rows - 1)) }
-			return entry(spot(j, after: j), spot(j - 1, after: j - 1).y - spot(j - 1, after: j).y)
+			return entry(j, spot(j, after: j), spot(j - 1, after: j - 1).y - spot(j - 1, after: j).y)
 		}
 
 		for j in max(floor, rest - rows + 1)...k {

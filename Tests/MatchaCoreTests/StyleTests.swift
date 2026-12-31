@@ -141,21 +141,92 @@ private func key(_ placed: Placed) -> String { "\(placed.id)\(placed.role)" }
 	}
 }
 
-@Test(arguments: areas) func everythingStaysInsideTheArea(_ area: CGRect) {
-	let measure = stage(area)
-	for words in songs {
+private func isHangul(_ text: String) -> Bool { text.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } }
+
+/// The box of `shape` around a word of this made-up face: an h is 0.73 em, Hangul stands higher than it
+/// and hardly goes below the line, and a few Latin letters reach far under it.
+private func reach(_ shape: BoxShape, roundness: CGFloat) -> @Sendable (String) -> Reach {
+	{ text in
+		let (em, ascender): (CGFloat, CGFloat) = (1, 0.73)
+		let ink: ClosedRange<CGFloat> =
+			isHangul(text) ? -0.09...0.86 : text.contains(where: "gjpqy,".contains) ? -0.22...0.77 : -0.01...0.77
+		let box = shape.rect(advance: CGFloat(text.count) * 0.6 * ascender, ink: ink, em: em, roundness: roundness)
+		return Reach(
+			side: Float(-box.minX / ascender), above: Float(box.maxY / ascender) - 0.5, below: 0.5 - Float(box.minY / ascender),
+			under: Float(-ink.lowerBound / ascender))
+	}
+}
+
+private let plainSongs = [
+	song(["so", "it", "is", "love"].map { ($0, 0.4, 0) }), song(["we", "never", "knew", "everything"].map { ($0, 0.4, 0) }),
+	song(["너의", "목소리가", "밤하늘을", "물들이는데"].map { ($0, 0.4, 0) }),
+	song([("go", 1.2, 0), ("stay", 1.2, 0), ("그", 1.2, 0), ("밤", 1.2, 0)]),
+]
+
+/// Every 1/30 s of a song and each moment a word has landed.
+private func glances(at words: [Word]) -> [Double] {
+	Array(stride(from: 0, through: (words.last?.end ?? 0) + 2, by: 1 / 30)) + settledTimes(of: words)
+}
+
+@Test(arguments: areas, BoxShape.allCases) func everythingStaysInsideTheArea(_ area: CGRect, _ shape: BoxShape) {
+	let reach = reach(shape, roundness: 1)
+	// a larger size is set up in a smaller area and zoomed back to this one
+	for size: CGFloat in [1, 1.4] {
+		let inner = area.insetBy(dx: area.width * (1 - 1 / size) / 2, dy: area.height * (1 - 1 / size) / 2)
+		let measure = Stage(area: inner, seed: 42, size: Float(size), width: stage().width, reach: reach)
+		for words in songs + plainSongs {
+			for style in styles.map({ $0(words, measure) }) {
+				for time in glances(at: words) {
+					for placed in style.layout(at: time) {
+						let h = placed.height
+						let half = h * (placed.role == .icon ? 1 : measure.width(placed.text)) / 2
+						let values = [placed.center.x, placed.center.y, h, placed.opacity, placed.box, placed.current]
+						let finite = values.allSatisfy { $0.isFinite }
+						#expect(finite, "not a number at \(time)")
+						#expect(placed.center.x - half >= Float(inner.minX) - 1e-4, "\(placed.text) left at \(time)")
+						#expect(placed.center.x + half <= Float(inner.maxX) + 1e-4, "\(placed.text) right at \(time)")
+						#expect(placed.center.y - h / 2 >= Float(inner.minY) - 1e-4, "\(placed.text) top at \(time)")
+						#expect(placed.center.y + h * 0.7 <= Float(inner.maxY) + 1e-4, "\(placed.text) bottom at \(time)")
+						// the sung word's; the one before fades out in 80 ms on its way up
+						guard placed.role == .word, placed.box == 1 else { continue }
+						let box = reach(placed.text)
+						let side = half + box.side * h
+						#expect(placed.center.x - side >= Float(inner.minX) - 1e-4, "box of \(placed.text) left at \(time) x\(size)")
+						#expect(placed.center.x + side <= Float(inner.maxX) + 1e-4, "box of \(placed.text) right at \(time) x\(size)")
+						#expect(placed.center.y - box.above * h >= Float(inner.minY) - 1e-4, "box of \(placed.text) top at \(time) x\(size)")
+						#expect(placed.center.y + box.below * h <= Float(inner.maxY) + 1e-4, "box of \(placed.text) bottom at \(time) x\(size)")
+					}
+				}
+			}
+		}
+	}
+}
+
+@Test(arguments: areas, BoxShape.allCases) func theSungBoxLeavesTheRowAboveAlone(_ area: CGRect, _ shape: BoxShape) {
+	let reach = reach(shape, roundness: 1)
+	let measure = Stage(area: area, seed: 42, width: stage().width, reach: reach)
+	for words in songs + plainSongs {
 		for style in styles.map({ $0(words, measure) }) {
-			for time in times(of: words) {
-				for placed in style.layout(at: time) {
-					let h = placed.height
-					let half = h * (placed.role == .icon ? 1 : measure.width(placed.text)) / 2
-					let values = [placed.center.x, placed.center.y, h, placed.opacity, placed.box, placed.current]
-					let finite = values.allSatisfy { $0.isFinite }
-					#expect(finite, "not a number at \(time)")
-					#expect(placed.center.x - half >= Float(area.minX) - 1e-4, "\(placed.text) left at \(time)")
-					#expect(placed.center.x + half <= Float(area.maxX) + 1e-4, "\(placed.text) right at \(time)")
-					#expect(placed.center.y - h / 2 >= Float(area.minY) - 1e-4, "\(placed.text) top at \(time)")
-					#expect(placed.center.y + h * 0.7 <= Float(area.maxY) + 1e-4, "\(placed.text) bottom at \(time)")
+			for time in settledTimes(of: words) {
+				let rows = style.layout(at: time).filter { $0.role == .word && $0.opacity == 1 }
+				guard let sung = rows.last, sung.box == 1, let above = rows.dropLast().last else { continue }
+				let top = sung.center.y - reach(sung.text).above * sung.height
+				// under the letters of the row above, descenders and all
+				#expect(top >= above.center.y + (0.5 + reach(above.text).under) * above.height - 1e-4, "\(sung.text) at \(time)")
+			}
+		}
+	}
+}
+
+@Test(arguments: areas) func thePlainBoxShrinksNothing(_ area: CGRect) {
+	for words in songs + plainSongs {
+		for make in styles {
+			let bare = make(words, stage(area))
+			let boxed = make(words, Stage(area: area, seed: 42, width: stage().width, reach: reach(.plain, roundness: 1)))
+			for time in settledTimes(of: words) {
+				for (now, then) in zip(boxed.layout(at: time), bare.layout(at: time)) {
+					// only a word that fills a narrow area from side to side has to give up the width of its box
+					#expect(now.height >= (area == widescreen ? 0.97 : 0.9) * then.height, "\(now.text) at \(time)")
 				}
 			}
 		}
