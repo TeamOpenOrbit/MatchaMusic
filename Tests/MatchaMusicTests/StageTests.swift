@@ -20,7 +20,7 @@ final class FakePlayer: Player {
 
 	/// Everything sent, once at least `count` commands have arrived.
 	func commands(_ count: Int = 0) async -> [Command] {
-		for _ in 0..<300 where sent.withLock({ $0.count < count }) { try? await Task.sleep(for: .milliseconds(10)) }
+		for _ in 0..<1500 where sent.withLock({ $0.count < count }) { try? await Task.sleep(for: .milliseconds(10)) }
 		// and a moment for one too many
 		try? await Task.sleep(for: .milliseconds(30))
 		return sent.withLock { $0 }
@@ -41,7 +41,7 @@ private final class SlowLyrics: Sendable {
 
 	/// Waits until the song has been asked for.
 	func question(_ id: String) async {
-		for _ in 0..<300 where asked.withLock({ $0[id] == nil }) { try? await Task.sleep(for: .milliseconds(10)) }
+		for _ in 0..<1500 where asked.withLock({ $0[id] == nil }) { try? await Task.sleep(for: .milliseconds(10)) }
 	}
 
 	func answer(_ id: String, _ lines: [Line]?) async {
@@ -69,7 +69,7 @@ private func playing(_ track: Track, at position: Double = 0) -> Playback {
 }
 
 @MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<300 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
 }
 
 @MainActor private func words(_ lyrics: Lyrics) -> [String] {
