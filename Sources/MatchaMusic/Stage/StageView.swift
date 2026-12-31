@@ -103,18 +103,15 @@ import MatchaCore
 		showTexts(next, playback: playback, layout: layout)
 		showButtons(next, playback: playback, layout: layout, isLightOn: isLightOn, over: move)
 
-		lyrics.frame = layout.lyrics.isNull ? lyrics.frame : layout.lyrics
-		lyrics.isHidden = next != .lyrics
+		lyrics.frame = bounds
 		if next == .lyrics, case .words(let words) = model.lyrics, let playback, let track {
-			lyrics.song = LyricSong(
-				words: words, playback: playback, colors: cover?.colors ?? titleColors(track.title), genre: track.genre,
-				seed: textSeed(track.title + "\n" + track.artist),
-				area: CGRect(
-					x: layout.lyrics.minX / bounds.height, y: layout.lyrics.minY / bounds.height,
-					width: layout.lyrics.width / bounds.height, height: layout.lyrics.height / bounds.height))
-		} else {
-			lyrics.song = nil
+			let height = bounds.height
+			lyrics.show(
+				LyricSong(words: words, genre: track.genre, seed: textSeed(track.title + "\n" + track.artist)),
+				playback: playback, colors: cover?.colors ?? titleColors(track.title),
+				area: layout.lyrics.applying(CGAffineTransform(scaleX: 1 / height, y: 1 / height)))
 		}
+		lyrics.isHidden = next != .lyrics
 		dim()
 
 		if fade > 0 {
