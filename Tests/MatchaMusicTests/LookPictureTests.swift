@@ -299,11 +299,6 @@ private let demo = DemoPlayer.songs[0].track
 	try save(image, "words-alone")
 }
 
-private func run(_ commands: MTLCommandBuffer) {
-	commands.commit()
-	commands.waitUntilCompleted()
-}
-
 /// Tiles of the same size, left to right and top to bottom.
 @MainActor private func strip(_ images: [CGImage], columns: Int, _ name: String) throws {
 	let (w, h) = (images[0].width, images[0].height)
@@ -389,7 +384,7 @@ private func run(_ commands: MTLCommandBuffer) {
 				let texture = try target(CGSize(width: side, height: side), textures)
 				let commands = try #require(renderer.queue.makeCommandBuffer())
 				view.dust.draw(into: texture, with: commands)
-				run(commands)
+				finish(commands, reading: texture)
 				var pixels = [UInt8](repeating: 0, count: side * side * 4)
 				texture.getBytes(&pixels, bytesPerRow: side * 4, from: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0)
 				var frame = view.dust.frame
