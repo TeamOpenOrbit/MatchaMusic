@@ -118,7 +118,7 @@ struct LyricScene {
 			reach: reach)
 		let style = kind.style(words, on: stage)
 		let raster = WordRaster(
-			device: renderer.device, queue: renderer.queue, shape: shape, roundness: roundness, face: face)
+			device: renderer.device, shape: shape, roundness: roundness, face: face)
 		self.zoom = zoom
 		self.kind = kind
 		self.words = words

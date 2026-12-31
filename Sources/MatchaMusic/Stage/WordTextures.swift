@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import MatchaCore
 @preconcurrency import Metal  // its types are not marked Sendable before the macOS 26 SDK
@@ -77,7 +78,6 @@ struct WordRaster: Sendable {
 	private static let colorPixels = 600_000.0
 
 	let device: MTLDevice
-	let queue: MTLCommandQueue
 	/// nil for words that never stand on a box.
 	let shape: BoxShape?
 	let roundness: CGFloat
@@ -223,11 +223,20 @@ struct WordRaster: Sendable {
 			pixelFormat: color ? .bgra8Unorm : .r8Unorm, width: width, height: height, mipmapped: true)
 		guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
 		texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: data, bytesPerRow: row)
-		// committed before anyone can see the texture, so every later frame runs after it
-		if let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder() {
-			blit.generateMipmaps(for: texture)
-			blit.endEncoding()
-			commands.commit()
+		// made here, because on the graphics processor these cost 80 MB for as long as words keep coming
+		var full = vImage_Buffer(data: data, height: UInt(height), width: UInt(width), rowBytes: row)
+		let channels = color ? 4 : 1
+		var room = [UInt8](repeating: 0, count: max(width / 2, 1) * max(height / 2, 1) * channels)
+		room.withUnsafeMutableBytes { room in
+			for level in 1..<texture.mipmapLevelCount {
+				let (columns, rows) = (max(width >> level, 1), max(height >> level, 1))
+				var small = vImage_Buffer(data: room.baseAddress, height: UInt(rows), width: UInt(columns), rowBytes: columns * channels)
+				_ = color ? vImageScale_ARGB8888(&full, &small, nil, 0) : vImageScale_Planar8(&full, &small, nil, 0)
+				if let picture = small.data {
+					texture.replace(
+						region: MTLRegionMake2D(0, 0, columns, rows), mipmapLevel: level, withBytes: picture, bytesPerRow: small.rowBytes)
+				}
+			}
 		}
 		return texture
 	}
