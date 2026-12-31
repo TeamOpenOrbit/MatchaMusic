@@ -110,6 +110,12 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	#expect(!EdgeLight(player: SlowPlayer(), defaults: defaults).isOn)
 	light.isOn = true
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).isOn)
+
+	#expect(light.frameRate == 30)
+	light.frameRate = 60
+	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 60)
+	defaults.set(0, forKey: EdgeLight.rateKey)
+	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 30)
 }
 
 @MainActor @Test func thePanelLetsEverythingThrough() {

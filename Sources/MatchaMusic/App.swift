@@ -28,6 +28,9 @@ struct MatchaMusicApp: App {
 			MusicMenu(status: music)
 			Button("무대 열기") { stage.open() }
 			Toggle("테두리 빛", isOn: Bindable(light).isOn)
+			Picker("빛 프레임", selection: Bindable(light).frameRate) {
+				ForEach(EdgeLight.frameRates, id: \.self) { Text("초당 \($0)프레임").tag($0) }
+			}
 			Divider()
 			Button("MatchaMusic 종료") { NSApplication.shared.terminate(nil) }
 				.keyboardShortcut("q")
