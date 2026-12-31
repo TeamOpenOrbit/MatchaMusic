@@ -173,3 +173,9 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 		#expect(-rect.minX >= cut * 200 && rect.maxX - 400 >= cut * 200, "\(roundness)")
 	}
 }
+
+// a word blanked out with stars is a sung word, not a dash that trails the one before
+@Test func aBlankedWordStaysAWordOfItsOwn() {
+	let sung = sungWords(parseLrc("[00:01.00]**** the morning light\n[00:10.00]under **** skies"))
+	#expect(sung.map(\.text) == ["****", "the", "morning", "light", "under", "****", "skies"])
+}
