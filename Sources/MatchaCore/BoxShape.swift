@@ -22,11 +22,13 @@ public enum BoxShape: String, CaseIterable, Sendable {
 	}
 
 	/// The box of a word `advance` wide whose letters cover `ink`, both measured from the baseline.
-	public func rect(advance: CGFloat, ink: ClosedRange<CGFloat>, em: CGFloat) -> CGRect {
+	public func rect(advance: CGFloat, ink: ClosedRange<CGFloat>, em: CGFloat, roundness: CGFloat) -> CGRect {
 		// tall scripts and descenders must not stick out: black letters would vanish there
 		let top = max(0.865 * em, ink.upperBound + 0.1 * em) + reach.top * em
 		let bottom = min(-0.155 * em, ink.lowerBound - 0.02 * em) - reach.bottom * em
-		let side = (0.06 + reach.side) * em
+		// a corner cut into the box must end before the letters do; a round one only bites the very corner
+		let cut = corner(roundness) * (self == .bevel || self == .scoop ? 1 : 0.45)
+		let side = max(0.06 + reach.side, cut) * em
 		return CGRect(x: -side, y: bottom, width: advance + 2 * side, height: top - bottom)
 	}
 

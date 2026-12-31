@@ -70,7 +70,7 @@ private func check(_ album: [SIMD3<Float>], _ name: String) {
 	for roundness in [0.0, 1] {
 		for advance in [60.0, 400, 1400] as [CGFloat] {
 			let em: CGFloat = 200
-			let rect = shape.rect(advance: advance, ink: -40...150, em: em)
+			let rect = shape.rect(advance: advance, ink: -40...150, em: em, roundness: roundness)
 			#expect(rect.minX <= 0 && rect.maxX >= advance)
 			#expect(rect.minY <= -40 && rect.maxY >= 150, "covers the letters, descenders too")
 
@@ -164,4 +164,12 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 	let area = CGRect(x: 0.69, y: 0.24, width: 0.93, height: 0.69)
 	let placed = BentStack(words, on: Stage(area: area, seed: 1) { _ in 1.6 }).layout(at: 3.4)
 	#expect(placed.map(\.height) == [0.085, 0.215, 0.085])
+}
+
+@Test(arguments: [BoxShape.plain, .bevel, .scoop]) func cornerCutsStopBeforeTheLetters(_ shape: BoxShape) {
+	let margins: [BoxShape: [CGFloat]] = [.plain: [0.06, 0.22], .bevel: [0.24, 0.5], .scoop: [0.2, 0.5]]
+	for (roundness, cut) in zip([0, 1] as [CGFloat], margins[shape]!) {
+		let rect = shape.rect(advance: 400, ink: 0...150, em: 200, roundness: roundness)
+		#expect(-rect.minX >= cut * 200 && rect.maxX - 400 >= cut * 200, "\(roundness)")
+	}
 }

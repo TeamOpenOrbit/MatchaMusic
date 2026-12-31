@@ -127,7 +127,7 @@ struct WordRaster: Sendable {
 		if colored.contains(true) {
 			sprites.emoji = sprite(frame, advance: advance, ascender: ascender, scale: scale, color: true) { draw($0, emoji: true) }
 		}
-		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize)
+		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize, roundness: roundness)
 		sprites.box = sprite(
 			box, advance: advance, ascender: ascender,
 			scale: fit(box.size, scale: scale.value, pad: 2, pixels: Self.pixels), color: false
