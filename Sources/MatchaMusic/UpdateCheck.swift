@@ -1,8 +1,9 @@
 import AppKit
 import MatchaCore
 
-/// Asks GitHub at most once a day whether a newer release is out. It only tells: nothing is
-/// downloaded, and every failure is silent.
+/// Asks GitHub whether a newer release is out: on its own at most once a day, and when the person
+/// presses 지금 확인. It only tells: nothing is downloaded, and only a check the person asked for says
+/// that it failed.
 @MainActor @Observable final class UpdateCheck {
 	static let askedKey = "updateAskedAt"
 	static let latestKey = "updateLatest"
