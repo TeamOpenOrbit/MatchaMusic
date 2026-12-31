@@ -263,7 +263,7 @@ import MatchaCore
 				.filter { !isStopped || $0.0 == .play }
 			for (item, frame) in zip(row, layout.row(row.map(\.1), at: middle)) { frames[item.0] = frame }
 		}
-		if let middle = layout.tools ?? (screen == .closed || screen == .denied ? CGPoint(x: bounds.midX, y: bounds.height * 0.93) : nil) {
+		if let middle = layout.tools {
 			let row = Control.allCases.filter {
 				[.light, .style, .settings, .clock, .fullScreen].contains($0) || $0 == .playlists && (playback?.track != nil || isStopped)
 			}

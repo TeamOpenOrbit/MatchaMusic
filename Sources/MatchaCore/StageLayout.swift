@@ -99,6 +99,7 @@ public struct StageLayout: Equatable, Sendable {
 			title = band(0.8 * w, top: 0.43 * h, height: 1.4 * titleSize)
 			artist = band(min(0.8 * w, unit), top: title.maxY + 0.025 * h, height: 6 * artistSize)
 			action = CGPoint(x: w / 2, y: artist.maxY + 0.06 * h)
+			tools = CGPoint(x: w / 2, y: 0.93 * h)
 		}
 	}
 
