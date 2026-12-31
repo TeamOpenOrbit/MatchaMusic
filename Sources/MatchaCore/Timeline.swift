@@ -2,6 +2,7 @@
 public let lyricLead = 0.05
 
 private let longBreak = 5.0  // seconds without singing
+let quietDelay = 1.2  // the stage goes quiet this long after the singing stops
 private let breakEnd = 1.2  // a break is over this long before the next word: the cover takes 1.4 s to step aside
 
 /// The last word that has started; nil before the first.
@@ -14,14 +15,16 @@ public func quietAt(_ words: [Word], _ index: Int?, at time: Double) -> Bool {
 	let next = index.map { $0 + 1 } ?? 0
 	let from = index.map { words[$0].end } ?? 0
 	let to = next < words.count ? words[next].start : .infinity
-	return to - from > longBreak && time >= from + (index == nil ? 0 : 1.2) && time < to - breakEnd
+	return to - from > longBreak && time >= from + (index == nil ? 0 : quietDelay) && time < to - breakEnd
 }
 
 /// The first word that may be on stage: the words before a break are gone once it is over.
 public func floorAt(_ words: [Word], at time: Double) -> Int {
-	words.indices.last { i in
-		words[i].start - (i > 0 ? words[i - 1].end : 0) > longBreak && time >= words[i].start - breakEnd
-	} ?? 0
+	words.indices.last { followsBreak(words, $0) && time >= words[$0].start - breakEnd } ?? 0
+}
+
+func followsBreak(_ words: [Word], _ i: Int) -> Bool {
+	words[i].start - (i > 0 ? words[i - 1].end : 0) > longBreak
 }
 
 /// Position reads jitter: the time shown only goes back for a real seek.
