@@ -353,7 +353,7 @@ final class LookPanel: NSPanel {
 			wire(card) { [unowned self] in looks.change { $0.style = kind == .stack ? nil : kind.rawValue } }
 			refreshers.append { [unowned self] in
 				var look = looks.look
-				look.size = kind.card.zoom == 1 ? nil : kind.card.zoom
+				look.size = kind.card.zoom
 				card.isChosen = self.kind == kind
 				card.show(colors: album, look: look)
 			}
