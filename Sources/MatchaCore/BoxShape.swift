@@ -30,6 +30,9 @@ public enum BoxShape: String, CaseIterable, Sendable {
 		return CGRect(x: -side, y: bottom, width: advance + 2 * side, height: top - bottom)
 	}
 
+	/// Whether the corner setting changes anything.
+	public var usesRoundness: Bool { corner(1) > corner(0) }
+
 	/// The corner radius in em: the shape's own cut, or the song's roundness where the shape bends.
 	private func corner(_ roundness: CGFloat) -> CGFloat {
 		switch self {
