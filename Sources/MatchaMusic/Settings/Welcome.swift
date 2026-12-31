@@ -136,7 +136,7 @@ struct WelcomeView: View {
 	var finish: () -> Void = {}
 	var changed: (WelcomeScreen) -> Void = { _ in }
 
-	private typealias Action = (name: String, run: () -> Void)
+	private typealias Action = (name: String, run: @MainActor () -> Void)
 
 	private struct Page {
 		/// nil is the app's own icon.
