@@ -27,12 +27,8 @@ import MatchaCore
 
 	init(
 		current: String, defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() },
-		fetch: @escaping LRCLIB.Fetch = { request in
-			// the lyrics' session: nothing is kept on disk and no cookie is sent
-			let (data, response) = try await LRCLIB.session.data(for: request)
-			guard let response = response as? HTTPURLResponse else { throw LRCLIBError.unreadable }
-			return (data, response)
-		}
+		// the lyrics' session: nothing is kept on disk and no cookie is sent
+		fetch: @escaping LRCLIB.Fetch = LRCLIB.live
 	) {
 		self.current = current
 		self.defaults = defaults

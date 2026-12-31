@@ -421,7 +421,7 @@ final class LookPanel: NSPanel {
 		add(page, segments("아이콘", \.icons, [("켬", .on), ("끔", .off), ("뒤에 크게", .behind)], automatic: .on))
 
 		add(page, header("시간 맞추기"))
-		add(page, offset("이 곡", \.songOffsets) { [unowned self] in track.map { songKey(title: $0.title, artist: $0.artist) } })
+		add(page, offset("이 곡", \.songOffsets) { [unowned self] in track?.key })
 		add(page, offset("출력 장치", \.outputOffsets) { [unowned self] in looks.output?.id })
 		let device = note("")
 		add(page, device)

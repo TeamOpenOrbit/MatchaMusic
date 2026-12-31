@@ -52,7 +52,7 @@ struct LyricSong: Equatable, Sendable {
 
 extension LyricSong {
 	init(_ words: [Word], of track: Track) {
-		self.init(words: words, genre: track.genre, seed: textSeed(track.title + "\n" + track.artist))
+		self.init(words: words, genre: track.genre, seed: track.seed)
 	}
 }
 

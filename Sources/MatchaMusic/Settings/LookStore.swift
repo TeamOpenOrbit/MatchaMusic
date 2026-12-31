@@ -36,24 +36,20 @@ struct OutputDevice: Equatable, Sendable {
 	/// Keeps `output` up with the system's choice.
 	func followOutput() {
 		output = Self.currentOutput()
-		var address = Self.address(kAudioHardwarePropertyDefaultOutputDevice)
+		var address = AudioTap.address(kAudioHardwarePropertyDefaultOutputDevice)
 		AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
 			MainActor.assumeIsolated { self?.output = Self.currentOutput() }
 		}
 	}
 
-	private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
-		AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-	}
-
 	private static func currentOutput() -> OutputDevice? {
 		var device = AudioDeviceID(0)
 		var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-		var wanted = address(kAudioHardwarePropertyDefaultOutputDevice)
+		var wanted = AudioTap.address(kAudioHardwarePropertyDefaultOutputDevice)
 		guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &wanted, 0, nil, &size, &device) == noErr, device != 0
 		else { return nil }
 		func text(_ selector: AudioObjectPropertySelector) -> String? {
-			var wanted = address(selector)
+			var wanted = AudioTap.address(selector)
 			var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
 			var value: Unmanaged<CFString>?
 			guard AudioObjectGetPropertyData(device, &wanted, 0, nil, &size, &value) == noErr else { return nil }

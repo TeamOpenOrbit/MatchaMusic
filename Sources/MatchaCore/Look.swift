@@ -59,7 +59,7 @@ public struct Look: Equatable, Sendable {
 	public var boxColor: RGB?
 	public var boxOpacity, roundness: Double?
 	public var icons: Icons?
-	/// By `songKey`, and by output device: tenths of a second.
+	/// By `Track.key`, and by output device: tenths of a second.
 	public var songOffsets: [String: Int] = [:]
 	public var outputOffsets: [String: Int] = [:]
 
@@ -111,9 +111,6 @@ public struct Look: Equatable, Sendable {
 		return moved
 	}
 }
-
-/// What a song's own time offset is filed under; the title itself is not written down.
-public func songKey(title: String, artist: String) -> String { String(textSeed(title + "\n" + artist), radix: 16) }
 
 /// The displays to use: the chosen ones that are connected, or the automatic ones when none is.
 public func chosenScreens(_ choice: [String]?, of connected: [String], automatic: [String]) -> [String] {

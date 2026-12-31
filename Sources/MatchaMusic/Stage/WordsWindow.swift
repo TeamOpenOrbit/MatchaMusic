@@ -65,6 +65,6 @@ final class WordsWindow: NSWindow {
 		lyrics.show(
 			LyricSong(words, of: track), playback: playback, colors: model.cover?.colors ?? titleColors(track.title),
 			area: CGRect(x: 0.1 * aspect, y: 0.08, width: 0.8 * aspect, height: 0.84), look: look,
-			offset: look.offset(song: songKey(title: track.title, artist: track.artist), output: looks.output?.id))
+			offset: look.offset(song: track.key, output: looks.output?.id))
 	}
 }

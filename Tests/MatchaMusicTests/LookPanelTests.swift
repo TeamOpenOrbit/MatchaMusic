@@ -161,7 +161,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	try expect({ $0.roundness = 0.8 }, { try slide(panel, "모서리 곡률", to: 0.8) }, "corners")
 	try expect({ $0.icons = .behind }, { try choose(panel, "아이콘", segment: 2) }, "icons")
 
-	let key = songKey(title: berry.title, artist: berry.artist)
+	let key = berry.key
 	func step(_ name: String, by steps: Int) throws {
 		let stepper = try #require(try control(panel, name) as? NSStepper)
 		stepper.integerValue += steps

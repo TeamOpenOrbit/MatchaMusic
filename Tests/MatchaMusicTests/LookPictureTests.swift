@@ -164,7 +164,7 @@ private let demo = DemoPlayer.songs[0].track
 		$0.past = RGB(value: 0x331111)
 		$0.shape = .bolt
 		$0.thickness = 1.3
-		$0.songOffsets = [songKey(title: demo.title, artist: demo.artist): 3]
+		$0.songOffsets = [demo.key: 3]
 		$0.lyricScreens = ["B"]
 	}
 	for section in LookSection.allCases {
@@ -197,7 +197,7 @@ private let demo = DemoPlayer.songs[0].track
 		("box-off", { $0.box = false }), ("box-yellow", { $0.boxColor = RGB(value: 0xF4E04D) }),
 		("box-thin", { $0.boxOpacity = 0.3 }), ("shape-cloud", { $0.shape = .cloud }),
 		("corner-100", { $0.roundness = 1 }), ("corner-0", { $0.roundness = 0 }), ("icons-off", { $0.icons = .off }),
-		("icons-behind", { $0.icons = .behind }), ("offset-early", { $0.songOffsets = [songKey(title: demo.title, artist: demo.artist): 40] }),
+		("icons-behind", { $0.icons = .behind }), ("offset-early", { $0.songOffsets = [demo.key: 40] }),
 		("sky", { $0.style = "constellation" }), ("sky-140", { ($0.style, $0.size) = ("constellation", 1.4) }),
 		("sky-70", { ($0.style, $0.size) = ("constellation", 0.7) }),
 		("sky-behind", { ($0.style, $0.icons) = ("constellation", .behind) }),

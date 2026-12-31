@@ -21,6 +21,13 @@ actor LRCLIB {
 		return URLSession(configuration: configuration)
 	}()
 
+	/// Sends a request over `session`.
+	static let live: Fetch = { request in
+		let (data, response) = try await session.data(for: request)
+		guard let response = response as? HTTPURLResponse else { throw LRCLIBError.unreadable }
+		return (data, response)
+	}
+
 	private struct Song: Hashable {
 		let title, artist: String
 		let duration: Double
@@ -36,11 +43,7 @@ actor LRCLIB {
 	init(
 		version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0",
 		now: @escaping @Sendable () -> Date = { Date() },
-		fetch: @escaping Fetch = { request in
-			let (data, response) = try await LRCLIB.session.data(for: request)
-			guard let response = response as? HTTPURLResponse else { throw LRCLIBError.unreadable }
-			return (data, response)
-		}
+		fetch: @escaping Fetch = LRCLIB.live
 	) {
 		self.version = version
 		self.now = now

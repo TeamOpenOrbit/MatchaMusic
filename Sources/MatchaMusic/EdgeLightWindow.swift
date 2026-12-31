@@ -141,9 +141,8 @@ import QuartzCore
 		motion.set(reduceMotion ? .still : chosen, at: now)
 		if let ear {
 			// nothing is listened to unless a push would be seen
-			let isPlaying = if case .playing = playback { true } else { false }
 			let moves = isDrawn && !reduceMotion && (looks.look.motion ?? .music) == .music
-			ear.listen(isPlaying && moves && (mayListen || !ear.needsAsking))
+			ear.listen(playback?.isPlaying == true && moves && (mayListen || !ear.needsAsking))
 		}
 		let (first, second) = colors
 		guard isDrawn else {

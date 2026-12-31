@@ -118,7 +118,10 @@ private final class LaunchedWithALook: UserDefaults, @unchecked Sendable {
 	#expect(look.offset(song: "other", output: nil) == 0)
 	#expect(look.nudge(\.outputOffsets, "out", by: 5) == 0)
 	#expect(look.outputOffsets.isEmpty)
-	#expect(songKey(title: "t", artist: "a") != songKey(title: "a", artist: "t"))
+	func key(_ title: String, _ artist: String) -> String {
+		Track(id: "", title: title, artist: artist, album: "", genre: "", duration: 0).key
+	}
+	#expect(key("t", "a") != key("a", "t"))
 }
 
 @Test func theChosenScreensGiveWayWhenNoneIsThere() {

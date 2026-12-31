@@ -199,7 +199,7 @@ final class CoverDust: NSView {
 			self.cover = DustRenderer.shared?.texture(of: cover.image).map { (cover.image, $0) }
 		}
 		(self.words, self.duration) = (words, duration)
-		playing = if case .playing = playback { true } else { false }
+		playing = playback.isPlaying
 		songTime = { playback.position(at: .now + .seconds($0 - CACurrentMediaTime())) + lyricLead + offset }
 		let side = card.width * DustRenderer.reach
 		frame = CGRect(x: card.midX - side / 2, y: card.midY - side / 2, width: side, height: side)

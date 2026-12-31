@@ -82,7 +82,7 @@ import MatchaCore
 		let isLightOn = light.isOn
 		let looks = light.looks
 		let look = looks.look
-		let offset = look.offset(song: track.map { songKey(title: $0.title, artist: $0.artist) }, output: looks.output?.id)
+		let offset = look.offset(song: track?.key, output: looks.output?.id)
 		// before the screen is read, which may change with it: a change made while observing is not told again
 		model.lyricOffset = offset
 		let next = isWordless && model.screen == .lyrics ? .art : model.screen
@@ -168,9 +168,7 @@ import MatchaCore
 		}
 	}
 
-	private var isPlaying: Bool {
-		if case .playing = model.state.playback { true } else { false }
-	}
+	private var isPlaying: Bool { model.state.playback?.isPlaying == true }
 
 	private var transport: [StageButton] {
 		[.cover, .back, .previous, .play, .next, .forward].compactMap { buttons[$0] }
@@ -419,7 +417,7 @@ import MatchaCore
 		guard screen?.isStage == true else { return }
 		let looks = light.looks
 		let track = model.state.playback?.track
-		guard let key = onDevice ? looks.output?.id : track.map({ songKey(title: $0.title, artist: $0.artist) }) else { return }
+		guard let key = onDevice ? looks.output?.id : track?.key else { return }
 		var moved = 0
 		looks.change { moved = $0.nudge(onDevice ? \.outputOffsets : \.songOffsets, key, by: tenths) }
 		let what = onDevice ? "모든 곡 가사" : "가사"
