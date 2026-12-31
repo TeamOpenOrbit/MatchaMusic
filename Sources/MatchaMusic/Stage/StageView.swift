@@ -67,7 +67,6 @@ import MatchaCore
 
 	override func layout() {
 		super.layout()
-		art.frame = bounds
 		if bounds.size != size { render(resized: true) }
 	}
 
@@ -95,6 +94,8 @@ import MatchaCore
 		let move = changed && previous?.isStage == true && next.isStage && !reduceMotion && !resized ? 0.6 : 0
 		let fade = changed && !resized ? (move > 0 ? move : 0.3) : 0
 
+		// not in layout(): this can run first, and the pictures measure themselves by it
+		art.frame = bounds
 		art.show(cover, layout: layout, screen: next, over: move)
 		if entersOrLeaves { art.arrive(over: 0.3, scaled: !reduceMotion) }
 		art.drift(next.isStage && isPlaying, allowed: next.isStage && !reduceMotion)

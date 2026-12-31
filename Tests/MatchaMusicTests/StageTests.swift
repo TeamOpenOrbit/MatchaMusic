@@ -386,3 +386,18 @@ private final class Quiet: Player {
 	#expect(artAt(english, at: 2).art && artAt(english, at: 24).art && !artAt(english, at: 31).art)
 	#expect(!artAt(korean, at: 3).art)
 }
+
+@MainActor @Test func theCoverGlowsEvenWhenDrawnBeforeTheFirstLayout() throws {
+	let model = model()
+	model.update(playing(song("a")))
+	model.leave()
+	let view = StageView(model: model, light: scratchLight())
+	view.frame = NSRect(x: 0, y: 0, width: 1600, height: 1000)
+	view.render()
+	CATransaction.flush()
+	let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+	view.cacheDisplay(in: view.bounds, to: bitmap)
+	// a little left of the cover, at its middle
+	let glow = try #require(bitmap.colorAt(x: bitmap.pixelsWide * 60 / 160, y: bitmap.pixelsHigh * 37 / 100))
+	#expect(glow.greenComponent > 0.05)
+}
