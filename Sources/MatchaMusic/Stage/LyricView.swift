@@ -242,8 +242,9 @@ final class LyricView: NSView {
 		timer = next
 	}
 
+	// a transparent layer is composited, so it is seen one refresh after the time the link aims at
 	@objc private func frameDue(_ link: CADisplayLink) {
-		_ = autoreleasepool { tick(at: link.targetTimestamp) }
+		_ = autoreleasepool { tick(at: link.targetTimestamp + link.duration) }
 	}
 
 	/// One frame for the clock time it will be seen at: draws if the picture changed, then decides
