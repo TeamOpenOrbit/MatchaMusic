@@ -12,6 +12,13 @@ import MatchaCore
 
 	/// The newer version's number, when there is one.
 	private(set) var newer: String?
+	/// How the last check the person asked for went; nil before one.
+	private var answered: Bool?
+	/// For the settings panel.
+	var note: String? {
+		if let newer { return "새 버전 \(newer)이 있습니다. 메뉴 막대에서 받습니다." }
+		return answered.map { $0 ? "새 버전이 없습니다." : "확인하지 못했습니다. 잠시 뒤 다시 해 보세요." }
+	}
 
 	@ObservationIgnored private let current: String
 	@ObservationIgnored private let defaults: UserDefaults
@@ -35,17 +42,20 @@ import MatchaCore
 	}
 
 	/// Looks every hour whether a day has passed.
-	func start() {
+	func start(isOn: @escaping @MainActor () -> Bool) {
 		Task { [weak self] in
 			while !Task.isCancelled {
-				await self?.check()
+				if isOn() { await self?.check() }
 				try? await Task.sleep(for: .seconds(3600))
 			}
 		}
 	}
 
-	func check() async {
-		guard isCheckDue(last: defaults.object(forKey: Self.askedKey) as? Date, now: now()) else { return }
+	/// `asked` by the person: it does not wait for the day to pass, and says how it went.
+	func check(asked: Bool = false) async {
+		var isAnswered = false
+		defer { if asked { answered = isAnswered } }
+		guard asked || isCheckDue(last: defaults.object(forKey: Self.askedKey) as? Date, now: now()) else { return }
 		var request = URLRequest(url: Self.api, timeoutInterval: 8)
 		request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
 		request.setValue("MatchaMusic", forHTTPHeaderField: "User-Agent")
@@ -60,8 +70,11 @@ import MatchaCore
 			guard let release = try? JSONDecoder().decode(Release.self, from: data), let numbers = versionNumbers(release.tag_name)
 			else { return }
 			defaults.set(numbers.map(String.init).joined(separator: "."), forKey: Self.latestKey)
+			isAnswered = true
 		// no release
-		case 404: defaults.removeObject(forKey: Self.latestKey)
+		case 404:
+			defaults.removeObject(forKey: Self.latestKey)
+			isAnswered = true
 		default: return
 		}
 		show()

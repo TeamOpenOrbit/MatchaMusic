@@ -83,10 +83,10 @@ enum WelcomeScreen: Equatable {
 	}
 
 	/// The menu's way to the stage.
-	func openStage() {
+	func openStage(settings: Bool = false) {
 		guard model.music.isStarted else { return show() }
 		stage.start()
-		stage.open()
+		if settings { stage.showLook() } else { stage.open() }
 	}
 
 	func show() {

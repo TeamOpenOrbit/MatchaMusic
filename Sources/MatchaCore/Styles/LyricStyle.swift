@@ -3,7 +3,8 @@ import Foundation
 
 /// One word or icon on the stage. Lengths are in screen heights, the origin is the top left.
 public struct Placed: Equatable, Sendable {
-	public enum Role: Equatable, Sendable { case word, icon }
+	/// `backdrop` is the sung word's icon, large and faint behind everything.
+	public enum Role: Equatable, Sendable { case word, icon, backdrop }
 
 	/// Index of the word; its icon shares it.
 	public var id: Int
@@ -33,11 +34,21 @@ public struct Stage: Sendable {
 	public let width: @Sendable (String) -> Float
 	/// Reduce motion: words change with a short crossfade and nothing travels.
 	public let still: Bool
+	/// Whether words have their icons beside them.
+	public let icons: Bool
+	/// The size the person asked for. A style that fills its area takes it into account above 1; the
+	/// picture is zoomed to it as a whole besides.
+	public let size: Float
 
-	public init(area: CGRect, seed: UInt64, still: Bool = false, width: @escaping @Sendable (String) -> Float) {
+	public init(
+		area: CGRect, seed: UInt64, still: Bool = false, icons: Bool = true, size: Float = 1,
+		width: @escaping @Sendable (String) -> Float
+	) {
 		self.area = area
 		self.seed = seed
 		self.still = still
+		self.icons = icons
+		self.size = size
 		self.width = width
 	}
 }
@@ -46,6 +57,26 @@ public struct Stage: Sendable {
 public protocol LyricStyle: Sendable {
 	/// The same time always gives the same answer, whatever was asked before.
 	func layout(at time: Double) -> [Placed]
+}
+
+private let backdropHeight: Float = 0.29
+private let backdropOpacity: Float = 0.13
+private let backdropIn = 0.07
+private let backdropOut = 0.1
+
+/// The large icons to draw under `placed`: that of the sung word arrives, that of the word before leaves.
+public func backdrop(_ placed: [Placed], words: [Word], at time: Double, center: SIMD2<Float>) -> [Placed] {
+	guard let k = wordIndex(words, at: time) else { return [] }
+	let since = time - words[k].start
+	return [(k - 1, 1 - ramp(since, backdropOut)), (k, ramp(since, backdropIn))].compactMap { j, share in
+		guard share > 0, var icon = placed.first(where: { $0.id == j && $0.role == .icon }) else { return nil }
+		icon.role = .backdrop
+		icon.center = center
+		icon.height = backdropHeight
+		icon.opacity *= share * backdropOpacity
+		icon.bend = 0
+		return icon
+	}
 }
 
 // MARK: - what both stacks share
@@ -96,7 +127,7 @@ struct Song: Sendable {
 			return floor
 		}
 		widths = words.map { .maximum(0.1, stage.width($0.text)) }
-		icons = words.map { iconFor($0.text) }
+		icons = words.map { stage.icons ? iconFor($0.text) : nil }
 		sides = words.indices.map { roll(stage.seed, $0, 1) < 0.5 ? -1 : 1 }
 	}
 

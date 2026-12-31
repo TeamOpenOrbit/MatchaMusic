@@ -6,49 +6,46 @@ import QuartzCore
 /// The light around every display. It follows the player, and draws nothing when it is off or
 /// nobody can see it.
 @MainActor @Observable final class EdgeLight: NSObject {
-	static let key = "edgeLight"
-	static let rateKey = "edgeLightFrameRate"
 	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
-	static let frameRates = [30, 60]
+	static let frameRates = Look.frameRates
 	/// Before any song has given a colour.
 	private static let matcha = SIMD3<Float>(0.66, 0.83, 0.44)
 
 	enum Unseen { case asleep, locked, switchedAway }
 
+	/// The settings the light reads, shared with the stage and the panel.
+	let looks: LookStore
 	var isOn: Bool {
-		didSet {
-			defaults.set(isOn, forKey: Self.key)
-			apply()
-		}
+		get { looks.look.light ?? true }
+		set { looks.change { $0.light = newValue } }
 	}
 	var frameRate: Int {
-		didSet {
-			defaults.set(frameRate, forKey: Self.rateKey)
-			windows.forEach { $0.frameRate = frameRate }
-		}
+		get { looks.look.frameRate ?? Self.frameRates[0] }
+		set { looks.change { $0.frameRate = newValue } }
 	}
 	var reduceMotion = false { didSet { apply() } }
 	/// The first-run window shows the light before there is any music to read.
 	var isPreviewing = false { didSet { apply() } }
 
 	@ObservationIgnored private let player: any Player
-	@ObservationIgnored private let defaults: UserDefaults
 	@ObservationIgnored private var unseen: Set<Unseen> = []
 	@ObservationIgnored private var playback: Playback?
 	@ObservationIgnored private var trackID: String?
-	@ObservationIgnored private var color = EdgeLight.matcha
+	/// The colours of the cover, the strongest first.
+	@ObservationIgnored private var album = [EdgeLight.matcha]
 	// the band starts out over the top of the screen
 	@ObservationIgnored private(set) var motion = LightMotion(laps: 0.85)
 	@ObservationIgnored private(set) var fade = Fade(SIMD4(EdgeLight.matcha, 0))
+	/// The second colour, when the light has two.
+	@ObservationIgnored private(set) var secondFade = Fade(.zero)
 	@ObservationIgnored private var renderer: LightRenderer?
 	@ObservationIgnored private var windows: [LightWindow] = []
 
-	init(player: any Player, defaults: UserDefaults = .standard) {
+	init(player: any Player, defaults: UserDefaults = .standard, looks: LookStore? = nil) {
 		self.player = player
-		self.defaults = defaults
-		isOn = defaults.object(forKey: Self.key) == nil || defaults.bool(forKey: Self.key)
-		let saved = defaults.integer(forKey: Self.rateKey)
-		frameRate = Self.frameRates.contains(saved) ? saved : 30
+		self.looks = looks ?? LookStore(defaults: defaults)
+		super.init()
+		self.looks.onChange { [weak self] old in self?.lookChanged(from: old) }
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
@@ -91,7 +88,7 @@ import QuartzCore
 				let data = try? await player.artwork(of: track.id)
 				// a reply that comes after the song has changed colours nothing
 				guard trackID == track.id else { return }
-				color = data.flatMap(coverColor) ?? titleColor(track.title)
+				album = data.flatMap(coverColors) ?? titleColors(track.title)
 				apply()
 			}
 		}
@@ -107,33 +104,81 @@ import QuartzCore
 			case .paused: (.still, true)
 			case .playing: (.playing, true)
 			}
-		motion.set(reduceMotion ? .still : mode, at: now)
+		let chosen: LightMode =
+			switch looks.look.motion {
+			case .slow where mode != .still: .idle
+			case .still: .still
+			default: mode
+			}
+		motion.set(reduceMotion ? .still : chosen, at: now)
+		let (first, second) = colors
 		guard isDrawn else {
 			// gone at once, and it fades in when it comes back
-			fade = Fade(SIMD4(color, 0))
+			(fade, secondFade) = (Fade(SIMD4(first, 0)), Fade(SIMD4(second, 0)))
 			windows.forEach { $0.hide() }
 			return
 		}
-		fade.set(SIMD4(color, lit ? 1 : 0), at: now)
+		fade.set(SIMD4(first, lit ? 1 : 0), at: now)
+		secondFade.set(SIMD4(second, 0), at: now)
 		if lit || fade.value(at: now).w > 0 { windows.forEach { $0.run() } }
+	}
+
+	private var colors: (first: SIMD3<Float>, second: SIMD3<Float>) {
+		let first = album.first ?? Self.matcha
+		let second = album.count > 1 ? album[1] : first
+		return switch looks.look.lightColors {
+		case .two: (first, second)
+		// until picked, the first follows the song and the second is dark, which looks like the band
+		case .custom: (looks.look.color1?.simd ?? first, looks.look.color2?.simd ?? .zero)
+		default: (first, .zero)
+		}
+	}
+
+	/// The ring as it is to be drawn at `time`.
+	func ring(at time: Double) -> Ring {
+		let look = looks.look
+		var color = fade.value(at: time)
+		color.w *= Float(look.brightness ?? 1)
+		let second = secondFade.value(at: time)
+		let isPair = (look.lightColors ?? .band) != .band
+		return Ring(
+			laps: motion.laps(at: time), breath: motion.breath(at: time), time: time, color: color,
+			second: isPair ? SIMD3(second.x, second.y, second.z) : nil, thickness: Float(look.thickness ?? 1),
+			glow: Float(look.glow ?? 1))
+	}
+
+	/// The shape the light follows on a display that looks like `screen`.
+	func shape(_ screen: ScreenShape) -> ScreenShape {
+		var screen = screen
+		if looks.look.notch == false { (screen.notch, screen.notchDepth) = (nil, 0) }
+		return screen
+	}
+
+	private func lookChanged(from old: Look) {
+		let look = looks.look
+		if look.notch != old.notch || look.lightScreens != old.lightScreens { return rebuild() }
+		windows.forEach { $0.frameRate = frameRate }
+		apply()
 	}
 
 	/// One frame of one display. Every display reads the same clock, so their lights agree.
 	private func draw(_ window: LightWindow, at time: Double) {
 		guard let renderer else { return }
-		let color = fade.value(at: time)
-		let ring = Ring(laps: motion.laps(at: time), breath: motion.breath(at: time), time: time, color: color)
-		window.draw(ring, with: renderer)
-		if fade.moves(at: time) || motion.moves(at: time) { return }
-		if color.w > 0 { window.pause() } else { window.hide() }
+		window.draw(ring(at: time), with: renderer)
+		if fade.moves(at: time) || secondFade.moves(at: time) || motion.moves(at: time) { return }
+		if fade.value(at: time).w > 0 { window.pause() } else { window.hide() }
 	}
 
 	@objc private func rebuild() {
 		windows.forEach { $0.close() }
 		windows = []
 		guard let renderer else { return }
-		windows = NSScreen.screens.compactMap { screen in
-			LightWindow(screen: screen, renderer: renderer) { [weak self] window, time in self?.draw(window, at: time) }
+		let screens = NSScreen.screens
+		let chosen = chosenScreens(looks.look.lightScreens, of: screens.map(\.id), automatic: screens.map(\.id))
+		windows = screens.filter { chosen.contains($0.id) }.compactMap { screen in
+			LightWindow(screen: screen, shape: shape(ScreenShape(screen)), renderer: renderer) { [weak self] window, time in
+				self?.draw(window, at: time)
+			}
 		}
 		windows.forEach { $0.frameRate = frameRate }
 		apply()
@@ -152,12 +197,23 @@ import QuartzCore
 	}
 }
 
-/// The colour the light takes from a cover, or nil when it is not a picture.
-func coverColor(_ data: Data) -> SIMD3<Float>? {
+/// The colours the light takes from a cover, or nil when it is not a picture.
+func coverColors(_ data: Data) -> [SIMD3<Float>]? {
 	guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
 		let pixels = coverPixels(image)
 	else { return nil }
-	return pickColors(pixels).first
+	return pickColors(pixels)
+}
+
+func coverColor(_ data: Data) -> SIMD3<Float>? { coverColors(data)?.first }
+
+extension NSScreen {
+	/// Stays the same when the display is unplugged and plugged in again.
+	var id: String {
+		let number = (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+		guard let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue() else { return String(number) }
+		return CFUUIDCreateString(nil, uuid) as String
+	}
 }
 
 extension ScreenShape {
@@ -203,9 +259,9 @@ final class LightPanel: NSPanel {
 	private var link: CADisplayLink?
 	private let frame: (LightWindow, Double) -> Void
 
-	init?(screen: NSScreen, renderer: LightRenderer, frame: @escaping (LightWindow, Double) -> Void) {
+	init?(screen: NSScreen, shape: ScreenShape, renderer: LightRenderer, frame: @escaping (LightWindow, Double) -> Void) {
 		// one pixel a point: the light is soft, and the display's own pixels add nothing to it
-		guard let map = renderer.map(of: ScreenShape(screen), scale: 1) else { return nil }
+		guard let map = renderer.map(of: shape, scale: 1) else { return nil }
 		self.map = map
 		self.frame = frame
 		panel = LightPanel(frame: screen.frame)

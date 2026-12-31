@@ -19,6 +19,10 @@ enum Lyrics: Equatable {
 	private(set) var cover: Cover?
 	/// Nobody sings right now.
 	private(set) var isArt = true
+	/// Seconds the person has moved the lyrics of this song ahead.
+	var lyricOffset = 0.0 {
+		didSet { if lyricOffset != oldValue { arrange() } }
+	}
 	/// The window is there to be seen; nothing is fetched while it is not.
 	var isShown = false {
 		didSet { if isShown != oldValue { fetch() } }
@@ -141,7 +145,7 @@ enum Lyrics: Equatable {
 			if !isArt { isArt = true }
 			return
 		}
-		let time = playback.position(at: .now) + lyricLead
+		let time = playback.position(at: .now) + lyricLead + lyricOffset
 		let (art, next) = artAt(words, at: time)
 		if art != isArt { isArt = art }
 		guard case .playing = playback, let next else { return }

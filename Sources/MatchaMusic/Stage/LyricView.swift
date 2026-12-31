@@ -8,6 +8,11 @@ enum LyricStyleKind: String, CaseIterable, Sendable {
 	case stack
 	/// 휜 스택
 	case bent
+
+	/// Anything unknown is the automatic one.
+	init(_ look: Look) { self = look.style.flatMap(Self.init(rawValue:)) ?? .stack }
+
+	func colors(_ album: [SIMD3<Float>]) -> LyricColors { lyricColors(album, bent: self == .bent) }
 }
 
 /// What a song is for the lyrics.
@@ -18,6 +23,12 @@ struct LyricSong: Equatable, Sendable {
 	let seed: UInt64
 }
 
+extension LyricSong {
+	init(_ words: [Word], of track: Track) {
+		self.init(words: words, genre: track.genre, seed: textSeed(track.title + "\n" + track.artist))
+	}
+}
+
 /// One song set up for one size of stage: what the view draws, and what pictures made off screen draw.
 struct LyricScene {
 	let words: [Word]
@@ -25,7 +36,10 @@ struct LyricScene {
 	/// `size` is the view in pixels; `area` is in heights of it.
 	let size: CGSize
 	let textures = WordTextures()
-	var colors: LyricColors
+	private(set) var colors: LyricColors
+	private let kind: LyricStyleKind
+	private let zoom: Float
+	private var backdropBehind = false
 	private let lens: SIMD2<Float>
 	private let renderer: LyricRenderer
 	private let raster: WordRaster
@@ -35,21 +49,30 @@ struct LyricScene {
 	private static let ahead = 3
 
 	init(
-		_ song: LyricSong, colors album: [SIMD3<Float>], kind: LyricStyleKind, area: CGRect, size: CGSize, shape: BoxShape,
+		_ song: LyricSong, colors album: [SIMD3<Float>], kind: LyricStyleKind, area: CGRect, size: CGSize, look: Look = Look(),
 		reduceMotion: Bool, renderer: LyricRenderer
 	) {
 		let words = song.words
-		let stage = Stage(area: area, seed: song.seed, still: reduceMotion, width: wordWidth)
+		let face = look.face ?? .system
+		let zoom = Float(look.size ?? 1)
+		// a style that does not fill its area gets larger in the same room: it is set up smaller and zoomed back
+		let shrink = CGFloat(1 / max(zoom, 1))
+		let inner = area.insetBy(dx: area.width * (1 - shrink) / 2, dy: area.height * (1 - shrink) / 2)
+		let stage = Stage(
+			area: inner, seed: song.seed, still: reduceMotion, icons: look.icons != .off, size: zoom, width: wordWidth(in: face))
 		let style: any LyricStyle = kind == .stack ? Stack(words, on: stage) : BentStack(words, on: stage)
 		let raster = WordRaster(
-			device: renderer.device, queue: renderer.queue, shape: shape,
-			roundness: roundnessOf(words, genre: song.genre))
+			device: renderer.device, queue: renderer.queue, shape: look.shape ?? .plain,
+			roundness: look.roundness.map { CGFloat($0) } ?? roundnessOf(words, genre: song.genre), face: face)
+		self.zoom = zoom
+		self.kind = kind
 		self.words = words
 		self.style = style
 		self.size = size
 		self.renderer = renderer
 		self.raster = raster
-		colors = lyricColors(album, bent: kind == .bent)
+		colors = kind.colors(album).chosen(look).colors
+		backdropBehind = look.icons == .behind
 		lens = SIMD2(Float(area.midX), Float(area.midY))
 		let height = size.height
 		largest = { id in
@@ -61,15 +84,26 @@ struct LyricScene {
 					tall = max(tall, placed.height)
 				}
 			}
-			return raster.sprites(words[id].text, icon: iconFor(words[id].text), height: CGFloat(tall) * height)
+			return raster.sprites(words[id].text, icon: iconFor(words[id].text), height: CGFloat(tall * zoom) * height)
 		}
+	}
+
+	/// Colours and opacities change without setting anything up again.
+	mutating func recolor(_ album: [SIMD3<Float>], look: Look) {
+		colors = kind.colors(album).chosen(look).colors
+	}
+
+	/// What is on the stage at `time`: what the style places, over the large icon if there is to be one.
+	func layout(at time: Double) -> [Placed] {
+		let placed = style.layout(at: time)
+		return backdropBehind ? backdrop(placed, words: words, at: time, center: lens) + placed : placed
 	}
 
 	/// Draws the words as they are at `time`; false when a word was not ready and is missing.
 	@discardableResult
 	func draw(_ placed: [Placed], at time: Double, into target: MTLTexture, with commands: MTLCommandBuffer, wait: Bool = false) -> Bool {
 		let sprites = prepare(placed, at: time, wait: wait)
-		renderer.draw(placed, sprites: sprites, colors: colors, lens: lens, into: target, with: commands)
+		renderer.draw(placed, sprites: sprites, colors: colors, lens: lens, zoom: zoom, into: target, with: commands)
 		return placed.allSatisfy { sprites[$0.id] != nil }
 	}
 
@@ -96,14 +130,29 @@ final class LyricView: NSView {
 	/// The rectangle the lyrics may use, in heights of this view, from its top left.
 	var area: CGRect { didSet { if area != oldValue { rebuild() } } }
 	/// What `pickColors` gives for the cover, the strongest first.
-	var colors: [SIMD3<Float>] { didSet { if colors != oldValue { scene?.colors = lyricColors(colors, bent: kind == .bent); redraw() } } }
-	var shape: BoxShape { didSet { if shape != oldValue { rebuild() } } }
+	var colors: [SIMD3<Float>] { didSet { if colors != oldValue { scene?.recolor(colors, look: look); redraw() } } }
+	/// The person's settings. The style is `kind`'s to say.
+	var look: Look {
+		didSet {
+			guard look != oldValue else { return }
+			if look.setsTheSameWords(as: oldValue) {
+				scene?.recolor(colors, look: look)
+				redraw()
+			} else {
+				rebuild()
+				// a setting that moves must not blink the words away while they are made again
+				waits = true
+			}
+		}
+	}
+	var frameRate: Float = 60 { didSet { applyRate() } }
+	private var waits = false
 	var reduceMotion: Bool { didSet { if reduceMotion != oldValue { rebuild() } } }
 
 	private let song: LyricSong
 	private let songTime: (CFTimeInterval) -> Double
 	private let metal = CAMetalLayer()
-	private var scene: LyricScene?
+	private(set) var scene: LyricScene?
 	private var link: CADisplayLink?
 	private var timer: Timer?
 	private var playing = false
@@ -118,14 +167,14 @@ final class LyricView: NSView {
 
 	/// `songTime` turns a time of `CACurrentMediaTime`'s clock into seconds into the song.
 	init(
-		song: LyricSong, colors: [SIMD3<Float>], kind: LyricStyleKind, area: CGRect, shape: BoxShape = .plain,
+		song: LyricSong, colors: [SIMD3<Float>], kind: LyricStyleKind, area: CGRect, look: Look = Look(),
 		songTime: @escaping (CFTimeInterval) -> Double
 	) {
 		self.song = song
 		self.colors = colors
 		self.kind = kind
 		self.area = area
-		self.shape = shape
+		self.look = look
 		self.songTime = songTime
 		reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 		super.init(frame: .zero)
@@ -169,11 +218,15 @@ final class LyricView: NSView {
 		guard let window else { return sleep(for: nil) }
 		center.addObserver(self, selector: #selector(seen), name: NSWindow.didChangeOcclusionStateNotification, object: window)
 		link = displayLink(target: self, selector: #selector(frameDue))
-		link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+		applyRate()
 		link?.isPaused = true
 		link?.add(to: .main, forMode: .common)
 		resize()
 		redraw()
+	}
+
+	private func applyRate() {
+		link?.preferredFrameRateRange = CAFrameRateRange(minimum: frameRate, maximum: frameRate, preferred: frameRate)
 	}
 
 	override func viewDidHide() {
@@ -213,7 +266,7 @@ final class LyricView: NSView {
 	private func rebuild() {
 		guard let renderer = LyricRenderer.shared, metal.drawableSize.width > 0, !bounds.isEmpty else { return }
 		scene = LyricScene(
-			song, colors: colors, kind: kind, area: area, size: metal.drawableSize, shape: shape, reduceMotion: reduceMotion,
+			song, colors: colors, kind: kind, area: area, size: metal.drawableSize, look: look, reduceMotion: reduceMotion,
 			renderer: renderer)
 		redraw()
 	}
@@ -263,12 +316,13 @@ final class LyricView: NSView {
 		}
 		let time = heldAt(shown, songTime(clock) + lyricLead)
 		shown = time
-		let placed = scene.style.layout(at: time)
+		let placed = scene.layout(at: time)
 		var presented: CAMetalDrawable?
 		var complete = true
 		if placed != drawn || isDue {
 			if let drawable = metal.nextDrawable(), let commands = scene.commandBuffer() {
-				complete = scene.draw(placed, at: time, into: drawable.texture, with: commands)
+				complete = scene.draw(placed, at: time, into: drawable.texture, with: commands, wait: waits)
+				waits = false
 				commands.present(drawable)
 				commands.commit()
 				presented = drawable
@@ -286,6 +340,13 @@ final class LyricView: NSView {
 			(isAwake, sleepsFor) = (true, nil)
 		}
 		return presented
+	}
+}
+
+private extension Look {
+	/// Whether words made for `other` still fit: only their colours may differ.
+	func setsTheSameWords(as other: Look) -> Bool {
+		face == other.face && size == other.size && shape == other.shape && roundness == other.roundness && icons == other.icons
 	}
 }
 

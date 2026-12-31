@@ -25,10 +25,15 @@ struct MatchaMusicApp: App {
 		let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 		let updates = isDemo ? nil : version.map { UpdateCheck(current: $0) }
 		_updates = State(initialValue: updates)
+		stage.updates = updates.map { updates in
+			.init(check: { Task { await updates.check(asked: true) } }, note: { updates.note })
+		}
 		// windows can only be made once the app is up
 		Task { @MainActor in
 			welcome.start()
-			updates?.start()
+			updates?.start { light.looks.look.checksUpdates ?? true }
+			// for looking at the panel without clicking; it takes no keyboard
+			if isDemo, CommandLine.arguments.contains("--panel") { stage.showLook(activating: false) }
 		}
 	}
 
@@ -36,6 +41,8 @@ struct MatchaMusicApp: App {
 		MenuBarExtra("MatchaMusic", systemImage: "music.note") {
 			MusicMenu(status: music)
 			Button("무대 열기") { welcome.openStage() }
+			Button("설정…") { welcome.openStage(settings: true) }
+				.keyboardShortcut(",")
 			Toggle("테두리 빛", isOn: Bindable(light).isOn)
 			Picker("빛 프레임", selection: Bindable(light).frameRate) {
 				ForEach(EdgeLight.frameRates, id: \.self) { Text("초당 \($0)프레임").tag($0) }

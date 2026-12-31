@@ -91,6 +91,29 @@ public struct StageLayout: Equatable, Sendable {
 		}
 	}
 
+	/// Where the settings panel goes, in screen coordinates with y up: beside the stage where the
+	/// display has room, else inside it on the side the words are not on.
+	public static func panel(_ size: CGSize, beside stage: CGRect, on screen: CGRect, words: CGRect?) -> CGRect {
+		let margin: CGFloat = 12
+		func at(_ x: CGFloat, _ height: CGFloat) -> CGRect {
+			let y = max(min(stage.maxY - 44, screen.maxY) - height, screen.minY)
+			return CGRect(x: x, y: y, width: size.width, height: height)
+		}
+		let full = min(size.height, screen.height)
+		if stage.maxX + margin + size.width <= screen.maxX { return at(stage.maxX + margin, full) }
+		if stage.minX - margin - size.width >= screen.minX { return at(stage.minX - margin - size.width, full) }
+		// inside, short enough to leave the rows of buttons at the foot of the stage in reach
+		let height = min(full, max(stage.height * 0.78, 360))
+		let left = at(max(stage.minX + margin, screen.minX), height)
+		let right = at(min(stage.maxX, screen.maxX) - margin - size.width, height)
+		guard let words else { return left }
+		func covered(_ frame: CGRect) -> CGFloat {
+			let shared = frame.intersection(words)
+			return shared.isNull ? 0 : shared.width * shared.height
+		}
+		return covered(right) < covered(left) ? right : left
+	}
+
 	/// Frames of a row of buttons, centred on `middle`.
 	public func row(_ sizes: [CGSize], at middle: CGPoint) -> [CGRect] {
 		var x = middle.x - (sizes.reduce(0) { $0 + $1.width } + gap * CGFloat(sizes.count - 1)) / 2

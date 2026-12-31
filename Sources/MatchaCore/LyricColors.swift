@@ -7,6 +7,9 @@ public struct LyricColors: Equatable, Sendable {
 	/// Letters on the box, and the sung word when there is no box.
 	public var onBox, current: SIMD3<Float>
 	public var past, icon: SIMD3<Float>
+	public var boxOpacity: Float = 1
+	public var currentOpacity: Float = 1
+	public var pastOpacity: Float = 1
 }
 
 private let black = SIMD3<Float>(repeating: 0)
@@ -73,4 +76,49 @@ public func lyricColors(_ album: [SIMD3<Float>], bent: Bool) -> LyricColors {
 	return LyricColors(
 		box: bent && chroma < greyChroma ? nil : box, onBox: onBox ?? dark, current: cream, past: past,
 		icon: readable(box, iconContrast))
+}
+
+extension LyricColors {
+	/// The letter colours that could not be what was asked for.
+	public struct Adjusted: OptionSet, Sendable {
+		public let rawValue: Int
+		public init(rawValue: Int) { self.rawValue = rawValue }
+		/// Letters on the box, the sung word without one, and the words already sung.
+		public static let onBox = Adjusted(rawValue: 1)
+		public static let current = Adjusted(rawValue: 2)
+		public static let past = Adjusted(rawValue: 4)
+	}
+
+	/// The person's choices on top of the style's own colours. A box takes a picked colour as it is,
+	/// and the letters give way until they can be read.
+	public func chosen(_ look: Look) -> (colors: LyricColors, adjusted: Adjusted) {
+		var colors = self
+		var adjusted: Adjusted = []
+		colors.boxOpacity = Float(look.boxOpacity ?? 1)
+		colors.currentOpacity = Float(look.nowOpacity ?? 1)
+		colors.pastOpacity = Float(look.pastOpacity ?? 1)
+		if look.box ?? (box != nil) {
+			// a style that gives this cover no box still has its accent
+			colors.box = look.boxColor?.simd ?? box ?? icon
+			if let picked = look.boxColor { colors.icon = readable(picked.simd, iconContrast) }
+		} else {
+			colors.box = nil
+		}
+		let wanted = look.now?.simd ?? current
+		colors.current = readable(wanted, textContrast)
+		if let box = colors.box, look.boxColor != nil || look.now != nil || look.box == true || colors.boxOpacity < 1 {
+			// what the letters stand on: a thin box lets the black stage through
+			let ground = box * colors.boxOpacity
+			colors.onBox =
+				contrast(wanted, ground) >= textContrast
+				? wanted : contrast(black, ground) >= contrast(white, ground) ? black : white
+			if colors.onBox != wanted { adjusted.insert(.onBox) }
+		}
+		if colors.box == nil, colors.current != wanted { adjusted.insert(.current) }
+		if let picked = look.past?.simd {
+			colors.past = readable(picked, textContrast)
+			if colors.past != picked { adjusted.insert(.past) }
+		}
+		return (colors, adjusted)
+	}
 }

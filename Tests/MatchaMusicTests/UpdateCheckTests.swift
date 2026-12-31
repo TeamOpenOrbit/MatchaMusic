@@ -114,3 +114,19 @@ func aBrokenOrEmptyAnswerSaysNothing(_ body: String) async {
 	await updates.check()
 	#expect(updates.newer == "2.0.0" && github.count == 2)
 }
+
+@MainActor @Test func aCheckThePersonAsksForGoesOutAtOnceAndAnswers() async {
+	let (github, clock) = (GitHub(), Clock())
+	let check = checker(github, scratch("asked"), clock)
+	github.say(404)
+	await check.check()
+	#expect(check.note == nil, "a check nobody asked for is silent")
+	await check.check(asked: true)
+	#expect(github.count == 2 && check.note == "새 버전이 없습니다.")
+	github.say(offline: true)
+	await check.check(asked: true)
+	#expect(check.note?.hasPrefix("확인하지 못했습니다") == true)
+	github.say(200, #"{"tag_name": "v2.0.0"}"#)
+	await check.check(asked: true)
+	#expect(check.note?.contains("2.0.0") == true)
+}

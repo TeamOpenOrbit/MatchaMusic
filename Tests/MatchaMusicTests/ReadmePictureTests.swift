@@ -48,7 +48,7 @@ private let folder = ProcessInfo.processInfo.environment["MATCHA_README"]
 			LyricSong(
 				words: sungWords(lines), genre: song.track.genre, seed: textSeed(song.track.title + "\n" + song.track.artist)),
 			colors: try #require(model.cover).colors, kind: .stack,
-			area: area.applying(CGAffineTransform(scaleX: 1 / size.height, y: 1 / size.height)), size: pixels, shape: .plain,
+			area: area.applying(CGAffineTransform(scaleX: 1 / size.height, y: 1 / size.height)), size: pixels,
 			reduceMotion: false, renderer: renderer)
 		let words = try render(scene, scene.style.layout(at: time), at: time, into: try target(pixels, renderer))
 		let lights = try #require(LightRenderer())
