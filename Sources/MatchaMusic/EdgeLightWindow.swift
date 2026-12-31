@@ -245,8 +245,6 @@ func coverColors(_ data: Data) -> [SIMD3<Float>]? {
 	return pickColors(pixels)
 }
 
-func coverColor(_ data: Data) -> SIMD3<Float>? { coverColors(data)?.first }
-
 extension NSScreen {
 	/// Stays the same when the display is unplugged and plugged in again.
 	var id: String {

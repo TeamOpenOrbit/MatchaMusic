@@ -58,8 +58,8 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 @MainActor @Test(.timeLimit(.minutes(1))) func aLateCoverOfAnEarlierSongColoursNothing() async throws {
 	let player = SlowPlayer()
 	let light = EdgeLight(player: player, defaults: scratchSuite("edgeLight"))
-	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColor))
-	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
+	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColors)?.first)
+	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColors)?.first)
 
 	light.update(.playing(track("A"), position: 0, readAt: .now))
 	await player.question("A")
@@ -71,7 +71,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 
 	light.update(.playing(track("C"), position: 0, readAt: .now))
 	await player.answer("C", nil)
-	#expect(close(target(of: light), titleColor("Song C")))
+	#expect(close(target(of: light), titleColors("Song C")[0]))
 	#expect(!close(red, blue))
 }
 
@@ -89,14 +89,14 @@ private final class StreamingPlayer: Player {
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aCoverThatComesLateStillColoursTheLight() async throws {
 	let data = try #require(cover([0.2, 0.2, 0.8]))
-	let blue = try #require(coverColor(data))
+	let blue = try #require(coverColors(data)?.first)
 	let light = EdgeLight(player: StreamingPlayer(data), defaults: scratchSuite("lateCover"))
 	light.update(.playing(track("A"), position: 0, readAt: .now))
 	// asked again after 3 s; news of the same song in between asks for nothing of its own
 	light.update(.paused(track("A"), at: 1))
 	for _ in 0..<1500 where !close(target(of: light), blue) { try? await Task.sleep(for: .milliseconds(10)) }
 	let seen = target(of: light)
-	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColor("Song A"))")
+	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColors("Song A")[0])")
 }
 
 @MainActor @Test func theLightFollowsThePlayer() {
@@ -152,7 +152,7 @@ private final class StreamingPlayer: Player {
 }
 
 @Test func theDemoHasClearColours() throws {
-	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColor)) }
+	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColors)?.first) }
 	#expect(colors[0].x > 0.8 && colors[0].y < 0.5)
 	#expect(colors[1].x > 0.8 && colors[1].y > 0.4 && colors[1].z < 0.3)
 	#expect(colors[2].max() - colors[2].min() < 0.1)

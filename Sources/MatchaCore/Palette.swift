@@ -51,10 +51,7 @@ public func hasDarkEdge(_ rgba: [UInt8], size: Int) -> Bool {
 	return Double(sum) / Double(size * 4) < 40
 }
 
-/// The colour of a song without a cover: the same title always gives the same one.
-public func titleColor(_ title: String) -> SIMD3<Float> { titleColors(title)[0] }
-
-/// Three colours for a song without a cover; the first two make its gradient.
+/// Three colours for a song without a cover, the same for the same title; the first two make its gradient.
 public func titleColors(_ title: String) -> [SIMD3<Float>] {
 	let hue = Double(textSeed(title) % 360)
 	return [rgb(hue, 0.75, 0.6), rgb(hue + 50, 0.7, 0.32), rgb((hue + 325).truncatingRemainder(dividingBy: 360), 0.75, 0.68)]

@@ -41,11 +41,6 @@ public func dustAt(_ time: Double, in span: ClosedRange<Double>) -> Double {
 	return x * x * (3 - 2 * x)
 }
 
-/// The first word that may be on stage: the words before a break are gone once it is over.
-public func floorAt(_ words: [Word], at time: Double) -> Int {
-	words.indices.last { followsBreak(words, $0) && time >= words[$0].start - breakEnd } ?? 0
-}
-
 func followsBreak(_ words: [Word], _ i: Int) -> Bool {
 	words[i].start - (i > 0 ? words[i - 1].end : 0) > longBreak
 }
@@ -54,18 +49,6 @@ func followsBreak(_ words: [Word], _ i: Int) -> Bool {
 public func heldAt(_ shown: Double?, _ time: Double) -> Double {
 	guard let shown, time < shown, shown - time <= 0.25 else { return time }
 	return shown
-}
-
-private let slow = 0.5  // words a second: this or less is the calmest light
-private let fastSinging = 4.5  // words a second: rap; a ballad is near 1, most songs 2 to 3
-
-/// 0 to 1: how dense the singing is from 3 s before `time` to 3 s after.
-public func paceAt(_ words: [Word], at time: Double) -> Double {
-	var count = 0
-	for word in words where word.start >= time - 3 && word.start < time + 3 {
-		count += word.text.unicodeScalars.split(separator: " ", omittingEmptySubsequences: false).count
-	}
-	return min(max((Double(count) / 6 - slow) / (fastSinging - slow), 0), 1)
 }
 
 private let sharp = Pattern(

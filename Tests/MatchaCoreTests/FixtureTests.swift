@@ -37,8 +37,6 @@ private struct Fixtures: Decodable {
 			let t: Double
 			let index: Int
 			let quiet: Bool
-			let floor: Int
-			let pace: Double
 		}
 		let words: [Timed]
 		let at: [At]
@@ -126,8 +124,6 @@ private func same(_ got: [Line], _ want: [Line]) -> Bool {
 			let index = wordIndex(words, at: at.t)
 			#expect(index ?? -1 == at.index, "at \(at.t)")
 			#expect(quietAt(words, index, at: at.t) == at.quiet, "quiet at \(at.t)")
-			#expect(floorAt(words, at: at.t) == at.floor, "floor at \(at.t)")
-			#expect(close(paceAt(words, at: at.t), at.pace), "pace at \(at.t)")
 		}
 	}
 	for item in fixtures.held { #expect(heldAt(item.shown, item.t) == item.out, "\(item.t)") }
