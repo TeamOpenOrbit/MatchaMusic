@@ -92,7 +92,7 @@ private func ink(_ picture: Picture, in columns: Range<Int>? = nil) -> CGRect? {
 	let picture = try render(shown, [word], at: 0.2, into: texture)
 	let found = try #require(ink(picture))
 	let pixels = CGFloat(height) * 1080
-	let wide = CGFloat(wordWidth("hill")) * pixels
+	let wide = CGFloat(wordWidth(in: .system)("hill")) * pixels
 	#expect(abs(found.midX - 540) < 0.04 * pixels)
 	#expect(abs(found.width - wide) < 0.2 * pixels, "as wide as measured")
 	#expect(abs(found.minY - (540 - pixels / 2)) < 0.06 * pixels, "the ascender top")
@@ -231,7 +231,7 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 		let shown = LyricScene(
 			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: size,
 			reduceMotion: false, renderer: try #require(LyricRenderer()))
-		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth))
+		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth(in: .system)))
 		for word in list {
 			for (now, then) in zip(shown.layout(at: word.start + 0.5), bare.layout(at: word.start + 0.5)) {
 				#expect(now.height >= 0.97 * then.height, "\(now.text): \(now.height) from \(then.height)")
