@@ -132,8 +132,8 @@ struct WelcomeView: View {
 
 	let model: WelcomeModel
 	let isLightOn: Bool
-	var openMusic: () -> Void = {}
-	var finish: () -> Void = {}
+	var openMusic: @MainActor () -> Void = {}
+	var finish: @MainActor () -> Void = {}
 	var changed: (WelcomeScreen) -> Void = { _ in }
 
 	private typealias Action = (name: String, run: @MainActor () -> Void)
