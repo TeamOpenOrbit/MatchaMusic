@@ -186,6 +186,34 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	print("textures \(kind): at most \(Double(most) / 1e6) MB")
 }
 
+/// Mipmaps made on the graphics processor cost 80 MB for as long as words keep coming.
+@Test func everySizeOfAWordIsThereWithoutTheGraphicsProcessor() throws {
+	let shown = try scene(words(["night🌙"]), size: CGSize(width: 1280, height: 720))
+	let stall = try #require(shown.commandBuffer())
+	let event = try #require(stall.device.makeSharedEvent())
+	stall.encodeWaitForEvent(event, value: 1)
+	stall.commit()
+	defer { event.signaledValue = 1 }
+
+	let ready = shown.prepare(shown.style.layout(at: 0.1), at: 0.1, wait: true)
+	let word = try #require(ready[0])
+	for sprite in [word.letters, word.emoji, word.box] {
+		let texture = try #require(sprite).texture
+		let channels = texture.pixelFormat == .r8Unorm ? 1 : 4
+		// under eight rows the edges start to weigh more; only the faintest glow is drawn from those
+		let coverage = (0..<texture.mipmapLevelCount).filter { texture.height >> $0 >= 8 }.map { level in
+			let (width, height) = (texture.width >> level, texture.height >> level)
+			var pixels = [UInt8](repeating: 0, count: width * height * channels)
+			texture.getBytes(
+				&pixels, bytesPerRow: width * channels, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: level)
+			let alpha = stride(from: channels - 1, to: pixels.count, by: channels).map { Double(pixels[$0]) }
+			return alpha.reduce(0, +) / Double(alpha.count)
+		}
+		#expect(coverage.count > 3 && coverage[0] > 10)
+		for level in coverage { #expect(abs(level - coverage[0]) < 0.1 * coverage[0], "\(coverage)") }
+	}
+}
+
 @MainActor private func view(_ list: [Word], kind: LyricStyleKind, songTime: @escaping (CFTimeInterval) -> Double) -> LyricView {
 	let view = LyricView(
 		song: LyricSong(words: list, genre: "pop", seed: 3), colors: berry, kind: kind, area: lyricArea(16.0 / 9),

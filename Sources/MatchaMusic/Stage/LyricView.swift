@@ -94,7 +94,7 @@ struct LyricScene {
 			area: inner, seed: song.seed, still: reduceMotion, icons: look.icons != .off, size: zoom, width: wordWidth(in: face))
 		let style = kind.style(words, on: stage)
 		let raster = WordRaster(
-			device: renderer.device, queue: renderer.queue, shape: kind.hasBox ? look.shape ?? .plain : nil,
+			device: renderer.device, shape: kind.hasBox ? look.shape ?? .plain : nil,
 			roundness: look.roundness.map { CGFloat($0) } ?? roundnessOf(words, genre: song.genre), face: face)
 		self.zoom = zoom
 		self.kind = kind
