@@ -36,7 +36,7 @@ private let berry = DemoPlayer.songs[0].track
 
 /// A panel over a playing demo song, in no window on any display.
 @MainActor func lookPanel(
-	_ name: String, mac: FakeMac = FakeMac(), updates: LookPanel.Updates? = nil, light: EdgeLight? = nil
+	_ name: String, mac: FakeMac = FakeMac(), updates: UpdateCheck? = nil, light: EdgeLight? = nil
 ) -> (LookPanel, LookStore, StageModel) {
 	_ = NSApplication.shared
 	let looks = LookStore(defaults: scratchSuite(name), output: OutputDevice(id: "speaker", name: "MacBook 스피커"))
@@ -47,7 +47,12 @@ private let berry = DemoPlayer.songs[0].track
 	return (panel, looks, model)
 }
 
-private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." })
+/// An update check that has found a newer version, and asks nobody.
+@MainActor var someUpdates: UpdateCheck {
+	let defaults = scratchSuite("someUpdates")
+	defaults.set("1.2.0", forKey: UpdateCheck.latestKey)
+	return UpdateCheck(current: "1.0.0", defaults: defaults, fetch: { _ in throw CancellationError() })
+}
 
 @MainActor private func key(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
 	window.sendEvent(

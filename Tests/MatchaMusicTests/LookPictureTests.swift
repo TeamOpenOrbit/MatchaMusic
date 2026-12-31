@@ -146,8 +146,7 @@ private let demo = DemoPlayer.songs[0].track
 	_ = NSApplication.shared
 
 	// the panel, every section, whole and at its real size
-	let (panel, looks, model) = lookPanel(
-		"pictures", updates: .init(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." }))
+	let (panel, looks, model) = lookPanel("pictures", updates: someUpdates)
 	model.isShown = true
 	model.enter()
 	await wait { model.cover != nil && model.lyrics != .loading }

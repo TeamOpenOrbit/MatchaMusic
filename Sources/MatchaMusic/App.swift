@@ -28,9 +28,7 @@ struct MatchaMusicApp: App {
 		let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
 		let updates = isDemo ? nil : version.map { UpdateCheck(current: $0) }
 		_updates = State(initialValue: updates)
-		stage.updates = updates.map { updates in
-			.init(check: { Task { await updates.check(asked: true) } }, note: { updates.note })
-		}
+		stage.updates = updates
 		// windows can only be made once the app is up
 		Task { @MainActor in
 			welcome.start()

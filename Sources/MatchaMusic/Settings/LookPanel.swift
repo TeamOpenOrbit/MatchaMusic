@@ -49,17 +49,10 @@ struct PanelSystem {
 
 /// The one place for the settings. It floats beside the stage, and every control changes it at once.
 final class LookPanel: NSPanel {
-	/// The app's update check, when it has one.
-	struct Updates {
-		var check: @MainActor () -> Void
-		/// What the last check found, when there is something to say.
-		var note: @MainActor () -> String?
-	}
-
 	static let size = NSSize(width: 360, height: 640)
 	let content: LookPanelView
 
-	init(looks: LookStore, model: StageModel, updates: Updates? = nil, light: EdgeLight? = nil, system: PanelSystem = .live) {
+	init(looks: LookStore, model: StageModel, updates: UpdateCheck? = nil, light: EdgeLight? = nil, system: PanelSystem = .live) {
 		content = LookPanelView(looks: looks, model: model, updates: updates, light: light, system: system)
 		super.init(
 			contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered,
@@ -122,7 +115,7 @@ final class LookPanel: NSPanel {
 
 	private let looks: LookStore
 	private let model: StageModel
-	private let updates: LookPanel.Updates?
+	private let updates: UpdateCheck?
 	/// For what it may hear.
 	private let light: EdgeLight?
 	private let system: PanelSystem
@@ -142,7 +135,7 @@ final class LookPanel: NSPanel {
 		didSet { showSection() }
 	}
 
-	init(looks: LookStore, model: StageModel, updates: LookPanel.Updates?, light: EdgeLight?, system: PanelSystem) {
+	init(looks: LookStore, model: StageModel, updates: UpdateCheck?, light: EdgeLight?, system: PanelSystem) {
 		self.looks = looks
 		self.model = model
 		self.updates = updates
@@ -489,13 +482,13 @@ final class LookPanel: NSPanel {
 		add(page, header("업데이트"))
 		add(page, toggle("자동 확인", \.checksUpdates, spoken: "업데이트 자동 확인") { true })
 		let now = NSButton(title: "지금 확인", target: nil, action: nil)
-		wire(now) { updates.check() }
+		wire(now) { Task { await updates.check(asked: true) } }
 		name(now, "업데이트 지금 확인")
 		add(page, now)
 		let found = note("")
 		add(page, found)
 		refreshers.append {
-			found.stringValue = updates.note() ?? ""
+			found.stringValue = updates.note ?? ""
 			found.isHidden = found.stringValue.isEmpty
 		}
 	}

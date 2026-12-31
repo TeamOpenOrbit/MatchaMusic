@@ -72,8 +72,8 @@ class StageWindow: NSWindow {
 	private(set) var panel: LookPanel?
 	/// The words on the other displays that were chosen, by display.
 	private var others: [String: WordsWindow] = [:]
-	/// How the panel reaches the app's update check, once there is one.
-	var updates: LookPanel.Updates?
+	/// For the panel; nil in the demo and in a build without a version.
+	var updates: UpdateCheck?
 	/// The person closed the window: it stays closed until the music starts anew, or they ask for it.
 	private var isDismissed = false
 	private var isStarted = false
