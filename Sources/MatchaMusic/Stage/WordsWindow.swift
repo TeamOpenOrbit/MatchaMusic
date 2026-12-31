@@ -3,6 +3,9 @@ import MatchaCore
 
 /// The words alone, over black, on a display other than the stage's.
 final class WordsWindow: NSWindow {
+	/// Whose keys work here too.
+	weak var stage: StageWindow?
+
 	init(model: StageModel, looks: LookStore) {
 		super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
 		isReleasedWhenClosed = false
@@ -13,8 +16,14 @@ final class WordsWindow: NSWindow {
 
 	override var canBecomeKey: Bool { true }
 
-	// Esc, as on the stage
-	override func cancelOperation(_ sender: Any?) { (contentView as? WordsView)?.model.leave() }
+	// Space, F, C, Esc and the arrows do here what they do on the stage
+	override func keyDown(with event: NSEvent) {
+		guard let stage, [49, 3, 8, 53, 123, 124].contains(event.keyCode) else { return super.keyDown(with: event) }
+		stage.keyDown(with: event)
+	}
+
+	// Esc also arrives this way
+	override func cancelOperation(_ sender: Any?) { stage?.cancelOperation(sender) }
 }
 
 @MainActor final class WordsView: NSView {

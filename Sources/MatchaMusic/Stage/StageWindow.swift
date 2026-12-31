@@ -196,6 +196,7 @@ class StageWindow: NSWindow {
 			}
 			// ordered once: doing it at every change would keep covering what is on that display
 			let other = WordsWindow(model: model, looks: looks)
+			other.stage = window
 			others[screen.id] = other
 			other.setFrame(screen.frame, display: true)
 			if NSApp.isActive || mayComeForward { other.orderFrontRegardless() } else { other.orderBack(nil) }
@@ -276,8 +277,16 @@ class StageWindow: NSWindow {
 
 	// covered, uncovered, or left behind on another Space
 	func windowDidChangeOcclusionState(_ notification: Notification) { keepAwake() }
-	func windowDidMiniaturize(_ notification: Notification) { keepAwake(closing: true) }
-	func windowDidDeminiaturize(_ notification: Notification) { keepAwake() }
+	// the words on other displays go and come back with the stage, which tells nobody else
+	func windowDidMiniaturize(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake(closing: true)
+	}
+
+	func windowDidDeminiaturize(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake()
+	}
 	func windowDidEnterFullScreen(_ notification: Notification) { window?.stage.render() }
 	func windowDidExitFullScreen(_ notification: Notification) { window?.stage.render() }
 
@@ -285,7 +294,10 @@ class StageWindow: NSWindow {
 
 	@objc private func screensChanged(_ notification: Notification) { arrangeScreens() }
 
-	@objc private func hiddenChanged(_ notification: Notification) { keepAwake() }
+	@objc private func hiddenChanged(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake()
+	}
 
 	@objc private func systemChanged(_ notification: Notification) {
 		window?.stage.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

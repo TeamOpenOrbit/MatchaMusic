@@ -408,6 +408,30 @@ private final class Quiet: Player {
 	#expect(focused == nil, "a button that went away lets the keyboard go")
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func theKeysOfTheStageWorkOnAnotherDisplaysWords() async {
+	let player = FakePlayer()
+	let (window, view, stage) = window(player)
+	show(view, playing(song("A")))
+	let words = WordsWindow(model: stage, looks: LookStore(defaults: scratchSuite("wordsKeys")))
+	words.stage = window
+
+	press(words, 49, " ")
+	#expect(await player.commands(1) == [.playPause])
+	// the Korean layout types a Hangul letter for F
+	press(words, 3, "ㄹ")
+	#expect(window.fullScreen == 1)
+	press(words, 124)
+	#expect(view.hint.stringValue == "가사 0.1초 빠르게")
+	press(words, 123)
+	#expect(view.hint.stringValue == "가사 시간 원래대로")
+	press(words, 8, "c")
+	#expect(stage.screen == .clock)
+	press(words, 53, "\u{1B}")
+	#expect(stage.screen.isStage && stage.screen != .clock, "Esc out of the clock")
+	press(words, 53, "\u{1B}")
+	#expect(stage.screen == .start, "and then out of the stage")
+}
+
 // MARK: - the cover
 
 /// What Core Animation shows of a view that is on no display, drawn into a picture of its own.
