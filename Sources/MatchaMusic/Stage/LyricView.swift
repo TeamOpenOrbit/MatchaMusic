@@ -311,7 +311,8 @@ final class LyricView: NSView {
 	}
 
 	private func redraw() {
-		drawn = nil
+		// a rest that news cut short is not one to wake from: no frame would end it
+		(drawn, sleepsFor) = (nil, nil)
 		if isSeen { wake() }
 	}
 

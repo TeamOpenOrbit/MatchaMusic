@@ -280,6 +280,29 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	#expect(abs((shown.sleepsFor ?? 0) - (4 - 3.5 - lyricLead - LyricView.early)) < 1e-6, "until just before the next word")
 }
 
+/// Says it can be seen without being put on a display: a view without a window never draws by itself.
+private final class SeenWindow: NSWindow {
+	override var occlusionState: NSWindow.OcclusionState { .visible }
+}
+
+@MainActor @Test func pausingWhileRestingBeforeTheNextWordStopsTheFrames() async {
+	_ = NSApplication.shared
+	var paused: Double?
+	let shown = view([0.0, 3].map { Word(text: "sun", start: $0, end: $0 + 0.1) }, kind: .stack) { paused ?? $0 }
+	let window = SeenWindow(contentRect: shown.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+	window.contentView = shown
+	shown.follow(playing: true)
+	await frame(shown, at: 0.6)
+	#expect(!shown.isAwake && (shown.sleepsFor ?? 0) > 1, "resting until the next word")
+
+	paused = 0.65
+	shown.follow(playing: false)
+	await frame(shown, at: 0.7)
+	await Task.yield()
+	#expect(shown.tick(at: 0.72) == nil, "the paused picture is drawn once")
+	#expect(!shown.isAwake && shown.sleepsFor == nil, "and no more frames are asked for")
+}
+
 @MainActor @Test func aSmallStepBackInThePositionChangesNothing() async {
 	let list = words(["a", "b", "c"], every: 1)
 	var offset = 0.0
