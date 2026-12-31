@@ -1,5 +1,5 @@
 import MatchaCore
-import Metal
+@preconcurrency import Metal  // its types are not marked Sendable before the macOS 26 SDK
 
 /// The one Metal pass that draws what a style placed, for the view and for pictures made off screen.
 /// It knows nothing about the style.
