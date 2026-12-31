@@ -24,8 +24,9 @@ private let held: (now: Float, more: Float, most: Float, then: Float) = (0.07, 0
 private let starSize: (normal: Float, held: Float, past: Float) = (0.03, 0.052, 0.72)  // past: of the full size
 private let line: Float = 0.0023
 private let gap: Float = 0.3  // between a star and its word, in sizes of the star
-private let above: Float = 0.68  // heights from a word's centre to the top of its ink: hangul stands higher than an h
+private let above: Float = 0.68  // heights from a word's centre to the top of most ink: hangul stands higher than an h
 private let below: Float = 0.8  // and to past its descenders
+private let ink: (up: Float, down: Float) = (0.86, 0.92)  // and as far as any letter goes: É, Didot's j
 private let air: Float = 0.3  // beside a word, in heights
 private let widest: Float = 0.6  // of the area, for a word and its icon
 private let squeezed: [Float] = [1, 0.8, 0.64]  // a crowded sky takes an emphasised word smaller before it gives up
@@ -148,7 +149,7 @@ public struct Constellation: LyricStyle {
 		let ring = 0.95 * node.size
 		// a little to spare: ink may lean past the advance of its word
 		let across = max(ring, (song.groupWidth(i) / 2 + 0.1) * node.now)
-		let reach = max(ring, node.size * (0.5 + gap) + (above + below) * node.now)
+		let reach = max(ring, node.size * (0.5 + gap) + (node.side < 0 ? below + ink.up : above + ink.down) * node.now)
 		let (up, down) = node.side < 0 ? (reach, ring) : (ring, reach)
 		func clamp(_ x: Float, _ low: Float, _ high: Float) -> Float { high < low ? (low + high) / 2 : min(max(x, low), high) }
 		return [
@@ -169,15 +170,15 @@ public struct Constellation: LyricStyle {
 		let height = large ? node.now : node.then
 		let half = (song.groupWidth(i) / 2 + air / 2) * height
 		let y = wordY(node, large: large)
-		return Box(low: [node.star.x - half, y - above * height], high: [node.star.x + half, y + below * height])
+		return Box(low: [node.star.x - half, y - ink.up * height], high: [node.star.x + half, y + ink.down * height])
 	}
 
 	/// The word and its star. A large word also covers where its small self will be.
 	private func boxes(_ i: Int, _ node: Node, large: Bool) -> [Box] {
 		let height = large ? node.now : node.then
 		let half = song.groupWidth(i) * height / 2 + air * height
-		let near = node.star.y + node.side * node.size * starSize.past * (0.5 + gap)
-		let far = wordY(node, large: large) + node.side * (node.side < 0 ? above : below) * height
+		let near = wordY(node, large: false) - node.side * (node.side < 0 ? ink.down : ink.up) * node.then
+		let far = wordY(node, large: large) + node.side * (node.side < 0 ? ink.up : ink.down) * height
 		let star = SIMD2<Float>(repeating: node.size / 2)
 		return [
 			Box(low: [node.star.x - half, min(near, far)], high: [node.star.x + half, max(near, far)]),

@@ -8,6 +8,7 @@ import Testing
 // Lyrics written for these tests.
 private let english = """
 	The porch light hums a yellow tune
+	Élodie, Åsa (jÿg) über Éire
 	I left my jacket on the chair
 	We walked until the pavement cooled
 	Your laughter folded into air
@@ -254,34 +255,41 @@ private func area(_ screen: CGSize) -> CGRect {
 }
 
 /// A larger size is set up in a smaller area, which is zoomed to the whole one.
-private func stage(_ screen: CGSize, seed: UInt64 = 42, still: Bool = false, size: Float = 1) -> Stage {
+private func stage(_ screen: CGSize, seed: UInt64 = 42, still: Bool = false, size: Float = 1, face: Look.Face = .system) -> Stage {
 	let whole = area(screen)
 	let cut = CGFloat(1 - 1 / size) / 2
 	return Stage(
-		area: whole.insetBy(dx: whole.width * cut, dy: whole.height * cut), seed: seed, still: still, size: size, width: wordWidth)
+		area: whole.insetBy(dx: whole.width * cut, dy: whole.height * cut), seed: seed, still: still, size: size,
+		width: wordWidth(in: face))
 }
 
 /// The ink of a word in the font the renderer sets it in, in ascender heights around the point a
-/// `Placed` gives: halfway along the advance, halfway up an h.
-private func ink(_ text: String) -> CGRect {
-	let font = NSFont.systemFont(ofSize: 200, weight: .bold)
+/// `Placed` gives: halfway along the advance, halfway up an h. As tall as in the Japanese font, too,
+/// which is the one that comes in on some Macs and reaches higher.
+private func ink(_ text: String, _ face: Look.Face) -> CGRect {
+	let font = letterFont(face)
 	let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
+	let japanese = CTFontCreateWithName("HiraginoSans-W6" as CFString, CTFontGetSize(font), nil)
+	let isJapanese = text.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
+	let other = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: isJapanese ? japanese : font]))
 	var h: [UniChar] = [UniChar(UInt8(ascii: "h"))]
 	var glyph: [CGGlyph] = [0]
-	CTFontGetGlyphsForCharacters(font as CTFont, &h, &glyph, 1)
-	let ascender = CTFontGetBoundingRectsForGlyphs(font as CTFont, .horizontal, &glyph, nil, 1).height
-	let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+	CTFontGetGlyphsForCharacters(font, &h, &glyph, 1)
+	let ascender = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &glyph, nil, 1).height
+	var ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+	let tall = CTLineGetBoundsWithOptions(other, .useGlyphPathBounds)
+	ink = ink.union(CGRect(x: ink.minX, y: tall.minY, width: ink.width, height: tall.height))
 	let advance = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
 	return CGRect(
 		x: (ink.minX - advance / 2) / ascender, y: 0.5 - ink.maxY / ascender, width: ink.width / ascender,
 		height: ink.height / ascender)
 }
 
-private func rect(_ placed: Placed, _ inks: inout [String: CGRect]) -> CGRect {
+private func rect(_ placed: Placed, _ inks: inout [String: CGRect], _ face: Look.Face = .system) -> CGRect {
 	let h = CGFloat(placed.height)
 	let center = CGPoint(x: CGFloat(placed.center.x), y: CGFloat(placed.center.y))
 	guard placed.role == .word else { return CGRect(x: center.x - h / 2, y: center.y - h / 2, width: h, height: h) }
-	let unit = inks[placed.text] ?? ink(placed.text)
+	let unit = inks[placed.text] ?? ink(placed.text, face)
 	inks[placed.text] = unit
 	return CGRect(x: center.x + unit.minX * h, y: center.y + unit.minY * h, width: unit.width * h, height: unit.height * h)
 }
@@ -302,13 +310,14 @@ private func times(_ words: [Word]) -> [Double] {
 }
 
 @Test(arguments: screens) func noWordEverCoversAnother(_ screen: CGSize) {
-	var inks: [String: CGRect] = [:]
-	for (words, seed, size) in [(asSung, 42 as UInt64, 1 as Float), (unevenly, 7, 1), (unevenly, 7, 1.4)] {
-		let sky = Constellation(words, on: stage(screen, seed: seed, size: size))
+	let cases: [([Word], UInt64, Float, Look.Face)] = [(asSung, 42, 1, .system), (unevenly, 7, 1, .system), (unevenly, 7, 1.4, .didot)]
+	for (words, seed, size, face) in cases {
+		var inks: [String: CGRect] = [:]
+		let sky = Constellation(words, on: stage(screen, seed: seed, size: size, face: face))
 		var met = 0
 		for time in times(words) {
 			let shown = sky.layout(at: time).filter { $0.role == .word }
-			let rects = shown.map { rect($0, &inks) }
+			let rects = shown.map { rect($0, &inks, face) }
 			for i in shown.indices {
 				for j in shown.indices.dropFirst(i + 1) where shown[i].id != shown[j].id && rects[i].intersects(rects[j]) {
 					met += 1
