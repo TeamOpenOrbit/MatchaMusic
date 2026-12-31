@@ -3,9 +3,9 @@ import SwiftUI
 
 @MainActor @Observable final class MusicStatus {
 	private(set) var playback: Playback?
-	let player: MusicApp
+	let player: any Player
 
-	init(player: MusicApp = MusicApp()) {
+	init(player: any Player) {
 		self.player = player
 		let states = player.playback
 		Task { await player.start() }

@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 const demo = resolve(process.argv[2] ?? '.');
 const load = (file) => import(pathToFileURL(resolve(demo, file)));
 const { parseLrc, parseLyricsfile, pickRecord } = await load('lyrics.mjs');
-const { floorAt, heldAt, iconFor, lineIndexAt, paceAt, quietAt, roundnessOf, toRows } = await load('public/logic.js');
+const { floorAt, hasDarkEdge, heldAt, iconFor, lineIndexAt, paceAt, pickColors, quietAt, roundnessOf, toRows } = await load('public/logic.js');
 
 const lrc = [
   '',
@@ -270,3 +270,40 @@ const data = {
 };
 writeFileSync(new URL('lyrics.json', out), `${JSON.stringify(data)}\n`);
 console.log(Object.entries(data).map(([key, value]) => `${key} ${value.length}`).join(', '));
+
+// covers as a list of pixels that repeats over the picture, and what the demo sees in them
+let seed = 7;
+const random = (below) => (seed = (seed * 48271) % 2147483647) % below;
+const rgbOf = (css) => {
+  const [h, s, l] = css.match(/\d+/g).map(Number);
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    return l / 100 - (s / 100) * Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4)];
+};
+const expand = (pixels, size) => Uint8ClampedArray.from({ length: size * size * 4 }, (_, i) => (i % 4 === 3 ? 255 : pixels[Math.floor(i / 4) % pixels.length][i % 4]));
+const red = [220, 20, 20];
+const blue = [20, 30, 210];
+const covers = [
+  [[0, 0, 0]],
+  [[128, 128, 128], [90, 92, 90]],
+  [[255, 255, 255]],
+  [[70, 0, 0]],
+  [red, blue],
+  [blue, red],
+  [red, [230, 200, 10], [10, 200, 90], blue],
+  [[200, 90, 40], [210, 120, 30], [40, 40, 40]],
+  // one vivid pixel in two hundred is noise
+  [red, ...Array(199).fill([20, 20, 20])],
+  [red, ...Array(60).fill([20, 20, 20])],
+  ...Array.from({ length: 40 }, () => {
+    const palette = Array.from({ length: 1 + random(5) }, () => [random(256), random(256), random(256)]);
+    return Array.from({ length: 1 + random(60) }, () => palette[random(palette.length)]);
+  }),
+].map((pixels) => ({ pixels, colors: pickColors(expand(pixels, 32)).map(rgbOf) }));
+const edges = [[[4, 3, 6]], [[200, 90, 40]], [[39, 0, 0]], [[40, 0, 0]], ...Array.from({ length: 20 }, () => Array.from({ length: 1 + random(9) }, () => [random(90), random(90), random(90)]))].map(
+  (pixels) => ({ pixels, size: 8, dark: hasDarkEdge(expand(pixels, 8), 8) }),
+);
+writeFileSync(new URL('colors.json', out), `${JSON.stringify({ covers, edges })}\n`);
+console.log(`covers ${covers.length}, edges ${edges.length}`);

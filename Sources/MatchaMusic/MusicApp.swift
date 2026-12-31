@@ -14,6 +14,8 @@ enum Command: Equatable, Sendable {
 }
 
 protocol Player: Sendable {
+	/// Begins to follow the player; calling it again does nothing.
+	func start() async
 	/// Every access is a new stream that starts with what is known now.
 	var playback: AsyncStream<Playback> { get }
 	func artwork(of id: String) async throws -> Data?
