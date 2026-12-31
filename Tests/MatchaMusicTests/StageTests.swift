@@ -275,14 +275,14 @@ private final class CountingWindow: StageWindow {
 }
 
 /// Role and name of everything VoiceOver finds, in order.
-@MainActor private func tree(_ element: Any, depth: Int = 0) -> [String] {
+@MainActor private func tree(_ element: Any) -> [String] {
 	guard let element = element as? any NSAccessibilityProtocol else { return [] }
 	var found: [String] = []
 	if element.isAccessibilityElement(), let role = element.accessibilityRole() {
 		let name = element.accessibilityLabel() ?? (element.accessibilityValue() as? String) ?? ""
 		found.append("\(role.rawValue) \(name)")
 	}
-	for child in element.accessibilityChildren() ?? [] { found += tree(child, depth: depth + 1) }
+	for child in element.accessibilityChildren() ?? [] { found += tree(child) }
 	return found
 }
 

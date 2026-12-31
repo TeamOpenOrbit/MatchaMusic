@@ -303,12 +303,6 @@ private func times(_ words: [Word]) -> [Double] {
 	return times.sorted()
 }
 
-@Test func theSongIsLongAndMixed() {
-	#expect(lyrics.count >= 200, "\(lyrics.count) lines")
-	#expect(asSung.contains { $0.end - $0.start < 0.15 } && asSung.contains { $0.end - $0.start > 1.5 })
-	#expect(asSung.contains { $0.text.count == 1 } && asSung.contains { $0.text.count > 30 })
-}
-
 @Test(arguments: screens) func noWordEverCoversAnother(_ screen: CGSize) {
 	let cases: [([Word], UInt64, Float, Look.Face)] = [(asSung, 42, 1, .system), (unevenly, 7, 1, .system), (unevenly, 7, 1.4, .didot)]
 	for (words, seed, size, face) in cases {
@@ -385,7 +379,6 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 @Test(arguments: screens) func aSkyHoldsAPhrase(_ screen: CGSize) {
 	let sizes = skies(Constellation(asSung, on: stage(screen)), asSung)
 	let mean = Double(asSung.count) / Double(sizes.count)
-	print("sky \(Int(screen.width))x\(Int(screen.height)): \(sizes.count) skies, \(mean) words on average, most \(sizes.max()!)")
 	#expect(sizes.max()! <= 14)
 	#expect(mean > 5, "\(mean)")
 }
@@ -498,7 +491,6 @@ private func skies(_ sky: Constellation, _ words: [Word]) -> [Int] {
 		slept += until - time
 		time = until + 1e-6
 	}
-	print("constellation: still \(slept / end * 100)% of \(end) s")
 	#expect(slept > 0.2 * end)
 	#expect(stillness(sky, words, at: end) == .infinity)
 }

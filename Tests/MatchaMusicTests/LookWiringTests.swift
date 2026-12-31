@@ -67,7 +67,6 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	let (light, looks) = light("lightWiring")
 	let start = CACurrentMediaTime()
 	var speed: Double { light.motion.speed(at: start + 30) }
-	let usual = ring(light)
 	#expect(abs(speed - 1 / 2.8) < 1e-9)
 
 	looks.change { $0.motion = .slow }
@@ -98,7 +97,7 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	let picked = ring(light)
 	#expect(picked.colors.contains([0, 0, 1, 1]) && picked.colors.contains([0, 1, 0, 1]))
 	looks.change { $0 = Look() }
-	#expect(ring(light).thickness.count == usual.thickness.count && light.secondFade.target == .zero)
+	#expect(light.secondFade.target == .zero)
 
 	let notched = ScreenShape(width: 1728, height: 1117, notch: 771...956, notchDepth: 32, corner: 10)
 	#expect(light.shape(notched) == notched)

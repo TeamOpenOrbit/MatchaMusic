@@ -7,7 +7,8 @@ import Testing
 
 private let berry: [SIMD3<Float>] = [[0.88, 0.09, 0.42], [0.88, 0.3, 0.1], [0.7, 0.1, 0.8]]
 
-/// The rectangle the stage gives the lyrics, to the right of the cover.
+/// A rectangle of the tests' own, in heights of a picture of `aspect`: right of where the stage puts the
+/// cover, lower and shorter than what it gives the lyrics.
 func lyricArea(_ aspect: CGFloat) -> CGRect { CGRect(x: 0.39 * aspect, y: 0.24, width: 0.52 * aspect, height: 0.69) }
 
 /// A frame read back: BGRA, premultiplied, the first row on top.
@@ -265,7 +266,6 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 		look(seek)
 	}
 	#expect(most > 1_000_000 && most < 40_000_000, "\(kind) held \(most) bytes")
-	print("textures \(kind): at most \(Double(most) / 1e6) MB")
 }
 
 /// Mipmaps made on the graphics processor cost 80 MB for as long as words keep coming.
@@ -439,6 +439,5 @@ private final class SeenWindow: NSWindow {
 		let errors = seen.map { id, clock in clock - (list[id].start - lyricLead) }.sorted()
 		#expect(errors.count == 60)
 		#expect(errors[30] <= 0.020)
-		print("word change \(kind): median \(errors[30] * 1000) ms, worst \(errors.last! * 1000) ms")
 	}
 }
