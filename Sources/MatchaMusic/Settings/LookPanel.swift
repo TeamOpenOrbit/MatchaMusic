@@ -646,7 +646,7 @@ final class LookPanel: NSPanel {
 		name(well, title)
 		refreshers.append { [unowned self] in
 			let value = looks.look[keyPath: path]?.simd ?? automatic()
-			let shown = NSColor(srgbRed: CGFloat(value.x), green: CGFloat(value.y), blue: CGFloat(value.z), alpha: 1)
+			let shown = NSColor(cgColor: value.cgColor)!
 			// setting a well that is being picked from moves the picker under the hand
 			let current = well.color.usingColorSpace(.sRGB)
 			let same = current.map { RGB(SIMD3(Float($0.redComponent), Float($0.greenComponent), Float($0.blueComponent))) == RGB(value) }

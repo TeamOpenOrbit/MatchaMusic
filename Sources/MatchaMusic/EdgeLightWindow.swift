@@ -8,9 +8,6 @@ import QuartzCore
 @MainActor @Observable final class EdgeLight: NSObject {
 	/// Frames a second. 60 is smoother, 30 costs about half the CPU.
 	static let frameRates = Look.frameRates
-	/// Before any song has given a colour.
-	private static let matcha = SIMD3<Float>(0.66, 0.83, 0.44)
-
 	enum Unseen { case asleep, locked, switchedAway }
 
 	/// The settings the light reads, shared with the stage and the panel.
@@ -42,10 +39,10 @@ import QuartzCore
 	@ObservationIgnored private var trackID: String?
 	@ObservationIgnored private var coverTask: Task<Void, Never>?
 	/// The colours of the cover, the strongest first.
-	@ObservationIgnored private var album = [EdgeLight.matcha]
+	@ObservationIgnored private var album = [matcha]
 	// the band starts out over the top of the screen
 	@ObservationIgnored private(set) var motion = LightMotion(laps: 0.85)
-	@ObservationIgnored private(set) var fade = Fade(SIMD4(EdgeLight.matcha, 0))
+	@ObservationIgnored private(set) var fade = Fade(SIMD4(matcha, 0))
 	/// The second colour, when the light has two.
 	@ObservationIgnored private(set) var secondFade = Fade(.zero)
 	@ObservationIgnored private var renderer: LightRenderer?
@@ -161,7 +158,7 @@ import QuartzCore
 	}
 
 	private var colors: (first: SIMD3<Float>, second: SIMD3<Float>) {
-		let first = album.first ?? Self.matcha
+		let first = album.first ?? matcha
 		let second = album.count > 1 ? album[1] : first
 		return switch looks.look.lightColors {
 		case .two: (first, second)

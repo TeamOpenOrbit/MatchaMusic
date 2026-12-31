@@ -294,7 +294,7 @@ import MatchaCore
 			name: isFull ? "전체 화면 끝내기" : "전체 화면")
 		buttons[.action]?.show(
 			"", name: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기", text: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기",
-			fill: NSColor(srgbRed: 0.66, green: 0.83, blue: 0.44, alpha: 1))
+			fill: NSColor(cgColor: matcha.cgColor))
 		buttons[.cover]?.radius = layout.coverRadius
 		buttons[.cover]?.show("", name: "무대로 돌아가기")
 
