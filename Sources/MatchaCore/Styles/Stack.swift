@@ -50,9 +50,9 @@ public struct Stack: LyricStyle {
 			ease: { 1 - pow(1 - Float(min(max($0 / step, 0), 1)), 3) },
 			settled: settled,
 			// a new word comes from just under the old bottom row at half size, moving with the rows
-			entry: { landing, rise in
+			entry: { word, landing, rise in
 				let height = landing.z / 2
-				return [landing.x, min(landing.y + rise, bottom - height * (0.5 + descent)), height]
+				return [landing.x, min(landing.y + rise, bottom - height * max(0.5 + descent, song.reaches[word].below)), height]
 			})
 	}
 
@@ -70,9 +70,16 @@ public struct Stack: LyricStyle {
 		for n in tall.indices.dropFirst() {
 			let lower = tall[n]
 			// the second term keeps the descenders of a much taller word off a short one below it
-			baselines.append(baselines[n - 1] + max(advance * lower, (1 + boxPad) * lower + descent * tall[n - 1]))
+			var gap = max(advance * lower, (1 + boxPad) * lower + descent * tall[n - 1])
+			// only the sung word, the last one, has a box to keep off the row above
+			if n == tall.count - 1 {
+				let apart = song.clearance(under: words.lowerBound + n - 1, height: tall[n - 1], of: k, height: lower)
+				gap = max(gap, apart + (lower - tall[n - 1]) / 2)
+			}
+			baselines.append(baselines[n - 1] + gap)
 		}
-		let block = baselines[baselines.count - 1] + descent * tall[tall.count - 1]
+		let box = song.reaches[k]
+		let block = baselines[baselines.count - 1] + max(descent, box.below - 0.5) * tall[tall.count - 1]
 		// rows still missing count as normal ones, so that one word alone does not fill the area
 		var scale = Float(area.height) / (block + Float(mostRows - words.count) * advance * normal)
 		scale *= min(size * Float(mostRows) / Float(rows), 1)
@@ -82,8 +89,10 @@ public struct Stack: LyricStyle {
 		if words.count == 1 { scale *= alone }
 		let top = Float(area.midY) - block * scale / 2
 		return words.enumerated().map { n, i in
-			let height = tall[n] * scale
-			let x = song.wordX(i, middle: Float(area.midX) + offsets[i], height: height)
+			// a word whose box would be wider than the whole area is smaller, and stays so once it is sung
+			let height = min(tall[n] * scale, song.tallest(i, in: area))
+			let middle = Float(area.midX) + offsets[i]
+			let x = i == k ? song.wordX(i, middle: middle, height: height, in: area) : song.wordX(i, middle: middle, height: height)
 			return [x, top + baselines[n] * scale - height / 2, height]
 		}
 	}

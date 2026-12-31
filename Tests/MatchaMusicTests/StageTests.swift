@@ -1,5 +1,8 @@
 import AppKit
+import IOKit.pwr_mgt
 import MatchaCore
+import Metal
+import QuartzCore
 import Synchronization
 import Testing
 
@@ -335,7 +338,9 @@ private final class Quiet: Player {
 	window.makeFirstResponder(view.buttons[.next])
 	view.settle()
 	#expect(!view.isResting, "a button with the keyboard stays")
-	window.makeFirstResponder(nil)
+	view.settle(lettingGo: true)
+	#expect(view.isResting && !(window.firstResponder is StageButton), "but not for hours after the last key")
+	view.wake()
 	show(view, .paused(song("A"), at: 3))
 	#expect(view.art.alphaValue == 0.6 && view.buttons[.play]!.alphaValue == 1)
 	stage.leave()
@@ -354,6 +359,183 @@ private final class Quiet: Player {
 	let (window, _, _) = window()
 	#expect(window.canBecomeKey && window.styleMask.contains(.titled) && window.collectionBehavior.contains(.fullScreenPrimary))
 	#expect(window.level.rawValue < LightPanel(frame: .zero).level.rawValue)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func nudgingTheWordsAcrossALayoutChangeMovesTheStageToo() async {
+	_ = NSApplication.shared
+	let stage = model { _ in line("late", 10) }
+	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("nudgeAcross")))
+	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
+	view.layoutSubtreeIfNeeded()
+	// the cover steps aside at 9.35 s into the song: a moment short of that, and paused
+	stage.update(playing(song("A"), at: 9.27))
+	stage.update(.paused(song("A"), at: 9.27))
+	await wait { !words(stage.lyrics).isEmpty }
+	try? await Task.sleep(for: .milliseconds(100))
+	#expect(stage.screen == .art)
+
+	press(window, 124)
+	let want = StageLayout(.lyrics, size: view.bounds.size)
+	await wait { view.buttons[.play]!.frame.midX == want.transport!.x && !view.lyrics.isHidden }
+	#expect(stage.screen == .lyrics)
+	#expect(view.buttons[.play]!.frame.midX == want.transport!.x, "the buttons are those of the layout with words")
+	let area = view.lyrics.view?.area
+	#expect(area.map { $0.minX.isFinite && $0.width > 0 } == true, "the words have their place: \(String(describing: area))")
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theKeyboardStaysOnAButtonThatIsStillThere() async {
+	_ = NSApplication.shared
+	let stage = model { _ in line("late", 10) }
+	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("focus")))
+	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
+	view.layoutSubtreeIfNeeded()
+	stage.update(playing(song("A"), at: 1))
+	await wait { !words(stage.lyrics).isEmpty }
+	view.render()
+	var focused: Control? { (window.firstResponder as? StageButton)?.control }
+
+	window.makeFirstResponder(view.buttons[.next])
+	stage.update(playing(song("A"), at: 10))
+	view.render()
+	#expect(stage.screen == .lyrics && focused == .next, "the words arriving move the button, and it keeps the keyboard")
+
+	// the clock starts with nothing but itself
+	stage.toggleClock()
+	view.render()
+	#expect(stage.screen == .clock && focused == nil)
+
+	stage.toggleClock()
+	view.render()
+	window.makeFirstResponder(view.buttons[.next])
+	show(view, .closed)
+	#expect(focused == nil, "a button that went away lets the keyboard go")
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theKeysOfTheStageWorkOnAnotherDisplaysWords() async {
+	let player = FakePlayer()
+	let (window, view, stage) = window(player)
+	show(view, playing(song("A")))
+	let words = WordsWindow(model: stage, looks: LookStore(defaults: scratchSuite("wordsKeys")))
+	words.stage = window
+
+	press(words, 49, " ")
+	#expect(await player.commands(1) == [.playPause])
+	// the Korean layout types a Hangul letter for F
+	press(words, 3, "ㄹ")
+	#expect(window.fullScreen == 1)
+	press(words, 124)
+	#expect(view.hint.stringValue == "가사 0.1초 빠르게")
+	press(words, 123)
+	#expect(view.hint.stringValue == "가사 시간 원래대로")
+	press(words, 8, "c")
+	#expect(stage.screen == .clock)
+	press(words, 53, "\u{1B}")
+	#expect(stage.screen.isStage && stage.screen != .clock, "Esc out of the clock")
+	press(words, 53, "\u{1B}")
+	#expect(stage.screen == .start, "and then out of the stage")
+}
+
+// with the display put to sleep by hand, the Mac has to be free to sleep too
+@MainActor @Test func holdingTheDisplayDoesNotHoldTheMacItself() throws {
+	func held() -> [String] {
+		var all: Unmanaged<CFDictionary>?
+		IOPMCopyAssertionsByProcess(&all)
+		let mine = (all?.takeRetainedValue() as? [Int: [[String: Any]]])?[Int(getpid())] ?? []
+		return mine.compactMap { $0[kIOPMAssertionTypeKey] as? String }
+	}
+	let activity = StageController.holdDisplay()
+	defer { ProcessInfo.processInfo.endActivity(activity) }
+	#expect(held().contains("PreventUserIdleDisplaySleep"), "\(held())")
+	#expect(!held().contains("PreventUserIdleSystemSleep"), "\(held())")
+}
+
+// MARK: - the cover
+
+/// What Core Animation shows of a view that is on no display, drawn into a picture of its own.
+@MainActor private final class Camera {
+	private let texture: MTLTexture
+	private let renderer: CARenderer
+	private let commands: MTLCommandQueue
+
+	init?(_ view: NSView) {
+		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+			pixelFormat: .bgra8Unorm, width: Int(view.bounds.width), height: Int(view.bounds.height), mipmapped: false)
+		descriptor.usage = [.renderTarget, .shaderRead]
+		descriptor.storageMode = .shared
+		guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue(),
+			let texture = device.makeTexture(descriptor: descriptor), let layer = view.layer
+		else { return nil }
+		(self.texture, self.commands) = (texture, commands)
+		renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: commands])
+		renderer.layer = layer
+		renderer.bounds = view.bounds
+	}
+
+	/// Red, green and blue at a point from the top left, now.
+	func color(_ at: CGPoint) -> SIMD3<Int> {
+		CATransaction.flush()
+		renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+		renderer.addUpdate(renderer.bounds)
+		renderer.render()
+		renderer.endFrame()
+		// after what the renderer has committed
+		let done = commands.makeCommandBuffer()!
+		done.commit()
+		done.waitUntilCompleted()
+		var pixel = [UInt8](repeating: 0, count: 4)
+		texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(Int(at.x), Int(at.y), 1, 1), mipmapLevel: 0)
+		return [Int(pixel[2]), Int(pixel[1]), Int(pixel[0])]
+	}
+
+	/// Frames for so long, as a display would ask for them.
+	func run(_ seconds: Double) async {
+		let end = CACurrentMediaTime() + seconds
+		while CACurrentMediaTime() < end {
+			_ = color(.zero)
+			try? await Task.sleep(for: .milliseconds(30))
+		}
+	}
+}
+
+private func plain(_ color: SIMD3<Float>) async -> Cover? {
+	await Cover.make(id: "\(color)", title: "", data: DemoPlayer.cover(of: .init("0", "t", background: color, shape: color)))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theCoverStillChangesWhileItsDriftIsHeld() async throws {
+	_ = NSApplication.shared
+	let art = ArtworkView()
+	art.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
+	let camera = try #require(Camera(art))
+	let card = StageLayout(.art, size: art.bounds.size)
+	let panel = StageLayout(.lyrics, size: art.bounds.size)
+	let red = try #require(await plain([1, 0, 0]))
+	let blue = try #require(await plain([0, 0, 1]))
+	art.show(red, layout: card, screen: .art, over: 0)
+	art.drift(true, allowed: true)
+	await camera.run(0.6)
+	art.drift(false, allowed: true)
+	await camera.run(0.1)
+	let held = art.drifted.scale
+	await camera.run(0.3)
+	#expect(held > 1 && art.drifted.scale == held, "a pause holds the drift where it is: \(held)")
+
+	art.show(blue, layout: card, screen: .art, over: 0)
+	art.drift(false, allowed: true)
+	await camera.run(0.8)
+	let middle = camera.color(CGPoint(x: card.cover.midX, y: card.cover.midY))
+	#expect(middle.z > 200 && middle.x < 60, "the next song's cover, not the one before: \(middle)")
+
+	art.show(blue, layout: panel, screen: .lyrics, over: 0)
+	art.drift(false, allowed: true)
+	await camera.run(0.8)
+	for point in [CGPoint(x: panel.cover.midX, y: panel.cover.minY + 12), CGPoint(x: panel.cover.midX, y: panel.cover.maxY - 12)] {
+		let seen = camera.color(point)
+		#expect(seen.z > 200, "the picture fills its new place at \(point): \(seen)")
+	}
+
+	art.drift(true, allowed: true)
+	await camera.run(0.3)
+	#expect(art.drifted.scale > held, "and goes on from where it was held")
 }
 
 // MARK: - the demo

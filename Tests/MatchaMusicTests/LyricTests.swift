@@ -123,6 +123,24 @@ private func ink(_ picture: Picture, in columns: Range<Int>? = nil) -> CGRect? {
 	#expect(abs(curved.width - flat.width) < 0.08 * flat.width)
 }
 
+/// The icon of a word already sung is as quiet as the word, and no quieter than that.
+@Test func theIconOfASungWordInASkyCanStillBeSeen() throws {
+	let size = CGSize(width: 1280, height: 720)
+	// a dark red cover: its accent at six tenths is hard to make out on black
+	let list = words(["love", "and"], every: 1)
+	let shown = try scene(list, kind: .constellation, size: size, colors: [[0.75, 0.1, 0.1]])
+	let texture = try target(size, try #require(LyricRenderer()))
+	let icon = try #require(shown.layout(at: 1.6).first { $0.role == .icon && $0.id == 0 })
+	let picture = try render(shown, [icon], at: 1.6, into: texture)
+	// premultiplied over black is what is seen
+	let brightest = stride(from: 0, to: picture.pixels.count, by: 4)
+		.map { SIMD3<Float>(Float(picture.pixels[$0 + 2]), Float(picture.pixels[$0 + 1]), Float(picture.pixels[$0])) / 255 }
+		.max { contrast($0, .zero) < contrast($1, .zero) }
+	let seen = try #require(brightest)
+	#expect(contrast(seen, .zero) >= 3, "\(seen)")
+	#expect(contrast(seen, .zero) >= contrast(shown.colors.past, .zero) - 0.1, "as the past word: \(seen)")
+}
+
 @Test func blurSpreadsAWord() throws {
 	let size = CGSize(width: 1280, height: 720)
 	let shown = try scene(words(["hill"]), size: size)
@@ -158,6 +176,63 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	#expect(green > 1000)
 }
 
+private let sung = [
+	["so", "it", "is", "love"], ["we", "never", "knew", "everything"], ["너의", "목소리가", "밤하늘을", "물들이는데"],
+]
+
+/// The pictures of the boxes as they are drawn, real letters and all, on a wide screen and a tall one.
+@Test(arguments: [LyricStyleKind.stack, .bent], BoxShape.allCases)
+func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) throws {
+	let renderer = try #require(LyricRenderer())
+	for (screen, list, size) in [CGSize(width: 864, height: 558), CGSize(width: 540, height: 960)].flatMap({ screen in
+		sung.flatMap { list in [1, 1.4].map { (screen, list, $0) } }
+	}) {
+		let aspect = screen.width / screen.height
+		var area = StageLayout(.lyrics, size: screen).lyrics
+			.applying(CGAffineTransform(scaleX: 1 / screen.height, y: 1 / screen.height))
+		// a larger size has more room to the right, as `LyricArea` gives it
+		if size > 1 { area.size.width = max(area.width, min(area.width * size, 0.97 * aspect - area.minX)) }
+		var look = Look()
+		look.shape = shape
+		if size > 1 { look.size = size }
+		let list = words(list, every: 1)
+		let shown = LyricScene(
+			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: screen, look: look,
+			reduceMotion: false, renderer: renderer)
+		for (i, word) in list.enumerated() {
+			let time = word.start + 0.5
+			let placed = shown.layout(at: time)
+			let box = try #require(shown.prepare(placed, at: time, wait: true)[i]?.box).rect
+			let at = try #require(placed.last { $0.role == .word && $0.id == i })
+			func zoomed(_ value: Float, _ middle: CGFloat) -> CGFloat { middle + (CGFloat(value) - middle) * size }
+			// a box picture has two pixels of nothing around it
+			let slack = 4 / screen.height
+			let name = "\(word.text) on \(Int(screen.width))x\(Int(screen.height)) x\(size)"
+			#expect(zoomed(at.center.x + box.x * at.height, area.midX) >= area.minX - slack, "\(name) left")
+			#expect(zoomed(at.center.x + (box.x + box.z) * at.height, area.midX) <= area.maxX + slack, "\(name) right")
+			#expect(zoomed(at.center.y + box.y * at.height, area.midY) >= area.minY - slack, "\(name) top")
+			#expect(zoomed(at.center.y + (box.y + box.w) * at.height, area.midY) <= area.maxY + slack, "\(name) bottom")
+		}
+	}
+}
+
+@Test(arguments: [LyricStyleKind.stack, .bent]) func thePlainLookKeepsItsSize(_ kind: LyricStyleKind) throws {
+	let size = CGSize(width: 1728, height: 1117)
+	let area = StageLayout(.lyrics, size: size).lyrics.applying(CGAffineTransform(scaleX: 1 / size.height, y: 1 / size.height))
+	for list in sung {
+		let list = words(list, every: 1)
+		let shown = LyricScene(
+			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: size,
+			reduceMotion: false, renderer: try #require(LyricRenderer()))
+		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth))
+		for word in list {
+			for (now, then) in zip(shown.layout(at: word.start + 0.5), bare.layout(at: word.start + 0.5)) {
+				#expect(now.height >= 0.97 * then.height, "\(now.text): \(now.height) from \(then.height)")
+			}
+		}
+	}
+}
+
 @Test(arguments: LyricStyleKind.allCases) func theTexturesOfALongSongStayUnderTheBudget(_ kind: LyricStyleKind) throws {
 	let pool = [
 		"I", "love", "the", "midnight", "supercalifragilisticexpialidocious", "목소리가", "물들여", "君の", "声が", "rain",
@@ -184,6 +259,34 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	}
 	#expect(most > 1_000_000 && most < 40_000_000, "\(kind) held \(most) bytes")
 	print("textures \(kind): at most \(Double(most) / 1e6) MB")
+}
+
+/// Mipmaps made on the graphics processor cost 80 MB for as long as words keep coming.
+@Test func everySizeOfAWordIsThereWithoutTheGraphicsProcessor() throws {
+	let shown = try scene(words(["night🌙"]), size: CGSize(width: 1280, height: 720))
+	let stall = try #require(shown.commandBuffer())
+	let event = try #require(stall.device.makeSharedEvent())
+	stall.encodeWaitForEvent(event, value: 1)
+	stall.commit()
+	defer { event.signaledValue = 1 }
+
+	let ready = shown.prepare(shown.style.layout(at: 0.1), at: 0.1, wait: true)
+	let word = try #require(ready[0])
+	for sprite in [word.letters, word.emoji, word.box] {
+		let texture = try #require(sprite).texture
+		let channels = texture.pixelFormat == .r8Unorm ? 1 : 4
+		// under eight rows the edges start to weigh more; only the faintest glow is drawn from those
+		let coverage = (0..<texture.mipmapLevelCount).filter { texture.height >> $0 >= 8 }.map { level in
+			let (width, height) = (texture.width >> level, texture.height >> level)
+			var pixels = [UInt8](repeating: 0, count: width * height * channels)
+			texture.getBytes(
+				&pixels, bytesPerRow: width * channels, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: level)
+			let alpha = stride(from: channels - 1, to: pixels.count, by: channels).map { Double(pixels[$0]) }
+			return alpha.reduce(0, +) / Double(alpha.count)
+		}
+		#expect(coverage.count > 3 && coverage[0] > 10)
+		for level in coverage { #expect(abs(level - coverage[0]) < 0.1 * coverage[0], "\(coverage)") }
+	}
 }
 
 @MainActor private func view(_ list: [Word], kind: LyricStyleKind, songTime: @escaping (CFTimeInterval) -> Double) -> LyricView {
@@ -278,6 +381,29 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	await frame(shown, at: 3.5)
 	#expect(!shown.isAwake)
 	#expect(abs((shown.sleepsFor ?? 0) - (4 - 3.5 - lyricLead - LyricView.early)) < 1e-6, "until just before the next word")
+}
+
+/// Says it can be seen without being put on a display: a view without a window never draws by itself.
+private final class SeenWindow: NSWindow {
+	override var occlusionState: NSWindow.OcclusionState { .visible }
+}
+
+@MainActor @Test func pausingWhileRestingBeforeTheNextWordStopsTheFrames() async {
+	_ = NSApplication.shared
+	var paused: Double?
+	let shown = view([0.0, 3].map { Word(text: "sun", start: $0, end: $0 + 0.1) }, kind: .stack) { paused ?? $0 }
+	let window = SeenWindow(contentRect: shown.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+	window.contentView = shown
+	shown.follow(playing: true)
+	await frame(shown, at: 0.6)
+	#expect(!shown.isAwake && (shown.sleepsFor ?? 0) > 1, "resting until the next word")
+
+	paused = 0.65
+	shown.follow(playing: false)
+	await frame(shown, at: 0.7)
+	await Task.yield()
+	#expect(shown.tick(at: 0.72) == nil, "the paused picture is drawn once")
+	#expect(!shown.isAwake && shown.sleepsFor == nil, "and no more frames are asked for")
 }
 
 @MainActor @Test func aSmallStepBackInThePositionChangesNothing() async {

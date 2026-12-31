@@ -457,7 +457,7 @@ final class LookPanel: NSPanel {
 
 	private func fillGeneral(_ page: NSStackView) {
 		add(page, toggle("화면 켜 두기", \.keepAwake, spoken: "화면 켜 두기") { true })
-		add(page, note("음악이 재생되는 동안과 시계 장면에서 화면이 꺼지지 않습니다."))
+		add(page, note("음악이 재생되는 동안과 시계 장면이 보이는 동안 화면이 꺼지지 않습니다."))
 
 		let login = NSSwitch()
 		login.controlSize = .small
@@ -710,7 +710,9 @@ final class LookPanel: NSPanel {
 				let ids = builtFor.map(\.id)
 				var chosen = Set(chosenScreens(looks.look[keyPath: path], of: ids, automatic: automatic()))
 				if box.state == .on { chosen.insert(display.id) } else { chosen.remove(display.id) }
-				if !chosen.isEmpty { looks.change { $0[keyPath: path] = ids.filter(chosen.contains) } }
+				// the choice of a display that is away now stands for when it is back
+				let away = (looks.look[keyPath: path] ?? []).filter { !ids.contains($0) }
+				if !chosen.isEmpty { looks.change { $0[keyPath: path] = ids.filter(chosen.contains) + away } }
 			}
 			name(box, "\(display.name)에 \(what) 띄우기")
 			refreshers.append { [unowned self] in

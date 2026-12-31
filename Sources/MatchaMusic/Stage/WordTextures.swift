@@ -1,3 +1,4 @@
+import Accelerate
 import AppKit
 import MatchaCore
 @preconcurrency import Metal  // its types are not marked Sendable before the macOS 26 SDK
@@ -60,6 +61,13 @@ private struct Lettering {
 	}
 
 	func width(_ text: String) -> Float { Float(CTLineGetTypographicBounds(typeset(text), nil, nil, nil) / ascender) }
+
+	/// Where the letters of `line` really are, in font units from the baseline.
+	func ink(_ line: CTLine, advance: CGFloat) -> CGRect {
+		// no paths, as with emoji alone, gives no ink
+		let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+		return glyphs.isNull || glyphs.isEmpty ? CGRect(x: 0, y: 0, width: advance, height: ascender) : glyphs
+	}
 }
 
 /// The width of a word drawn so that an h is 1 tall.
@@ -70,6 +78,21 @@ func wordWidth(in face: Look.Face) -> @Sendable (String) -> Float {
 	{ Lettering(face).width($0) }
 }
 
+/// How far a word's box and letters reach, as `WordRaster` draws them.
+func boxReach(_ shape: BoxShape, roundness: CGFloat, face: Look.Face) -> @Sendable (String) -> Reach {
+	{ text in
+		let lettering = Lettering(face)
+		let ascender = lettering.ascender
+		let line = lettering.typeset(text)
+		let advance = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+		let ink = lettering.ink(line, advance: advance)
+		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize, roundness: roundness)
+		return Reach(
+			side: Float(-box.minX / ascender), above: Float(box.maxY / ascender) - 0.5, below: 0.5 - Float(box.minY / ascender),
+			under: Float(max(-ink.minY, 0) / ascender))
+	}
+}
+
 /// Turns words into textures. Safe on any thread.
 struct WordRaster: Sendable {
 	// with eight words held, these keep the textures under 40 MB
@@ -77,7 +100,6 @@ struct WordRaster: Sendable {
 	private static let colorPixels = 600_000.0
 
 	let device: MTLDevice
-	let queue: MTLCommandQueue
 	/// nil for words that never stand on a box.
 	let shape: BoxShape?
 	let roundness: CGFloat
@@ -106,9 +128,7 @@ struct WordRaster: Sendable {
 			let font = attributes[kCTFontAttributeName as String] as! CTFont
 			return CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
 		}
-		// no paths, as with emoji alone, gives no ink
-		let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-		let ink = glyphs.isNull || glyphs.isEmpty ? CGRect(x: 0, y: 0, width: advance, height: ascender) : glyphs
+		let ink = lettering.ink(line, advance: advance)
 		let frame = CGRect(x: 0, y: -down, width: advance, height: up + down).union(ink)
 		let limit = colored.contains(true) ? Self.colorPixels : Self.pixels
 		let scale = fit(frame.size, scale: height / ascender, pad: 0.15 * height, pixels: limit)
@@ -223,11 +243,22 @@ struct WordRaster: Sendable {
 			pixelFormat: color ? .bgra8Unorm : .r8Unorm, width: width, height: height, mipmapped: true)
 		guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
 		texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: data, bytesPerRow: row)
-		// committed before anyone can see the texture, so every later frame runs after it
-		if let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder() {
-			blit.generateMipmaps(for: texture)
-			blit.endEncoding()
-			commands.commit()
+		// made here, because on the graphics processor these cost 80 MB for as long as words keep coming
+		var picture = vImage_Buffer(data: data, height: UInt(height), width: UInt(width), rowBytes: row)
+		let channels = color ? 4 : 1
+		// each size is made from the one before, so they lie one after the other
+		var room = [UInt8](repeating: 0, count: (1..<texture.mipmapLevelCount).reduce(0) { $0 + max(width >> $1, 1) * max(height >> $1, 1) } * channels)
+		room.withUnsafeMutableBytes { room in
+			guard var next = room.baseAddress else { return }
+			for level in 1..<texture.mipmapLevelCount {
+				let (columns, rows) = (max(width >> level, 1), max(height >> level, 1))
+				var half = vImage_Buffer(data: next, height: UInt(rows), width: UInt(columns), rowBytes: columns * channels)
+				_ = color ? vImageScale_ARGB8888(&picture, &half, nil, 0) : vImageScale_Planar8(&picture, &half, nil, 0)
+				texture.replace(
+					region: MTLRegionMake2D(0, 0, columns, rows), mipmapLevel: level, withBytes: next, bytesPerRow: half.rowBytes)
+				next += rows * half.rowBytes
+				picture = half
+			}
 		}
 		return texture
 	}

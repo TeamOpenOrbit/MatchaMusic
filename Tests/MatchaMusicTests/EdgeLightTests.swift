@@ -20,6 +20,11 @@ private final class SlowPlayer: Player {
 	func playlists() async -> [Playlist] { [] }
 	func send(_ command: Command) async {}
 
+	/// The song has been asked about.
+	func question(_ id: String) async {
+		while asked.withLock({ $0[id] == nil }) { await Task.yield() }
+	}
+
 	/// Waits for the question, then answers it.
 	func answer(_ id: String, _ data: Data?) async {
 		while true {
@@ -64,6 +69,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
 
 	light.update(.playing(track("A"), position: 0, readAt: .now))
+	await player.question("A")
 	light.update(.playing(track("B"), position: 0, readAt: .now))
 	await player.answer("B", cover([0.2, 0.2, 0.8]))
 	#expect(close(target(of: light), blue))
@@ -74,6 +80,30 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	await player.answer("C", nil)
 	#expect(close(target(of: light), titleColor("Song C")))
 	#expect(!close(red, blue))
+}
+
+/// Has no cover the first time it is asked, as a streaming song has none for a moment.
+private final class StreamingPlayer: Player {
+	let asks = Mutex(0)
+	let data: Data?
+	init(_ data: Data?) { self.data = data }
+	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
+	func start() async {}
+	func artwork(of id: String) async -> Data? { asks.withLock { $0 += 1; return $0 } == 1 ? nil : data }
+	func playlists() async -> [Playlist] { [] }
+	func send(_ command: Command) async {}
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aCoverThatComesLateStillColoursTheLight() async throws {
+	let data = try #require(cover([0.2, 0.2, 0.8]))
+	let blue = try #require(coverColor(data))
+	let light = EdgeLight(player: StreamingPlayer(data), defaults: scratchSuite("lateCover"))
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	// asked again after 3 s; news of the same song in between asks for nothing of its own
+	light.update(.paused(track("A"), at: 1))
+	for _ in 0..<1500 where !close(target(of: light), blue) { try? await Task.sleep(for: .milliseconds(10)) }
+	let seen = target(of: light)
+	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColor("Song A"))")
 }
 
 @MainActor @Test func theLightFollowsThePlayer() {
@@ -229,23 +259,56 @@ struct Frame {
 	#expect(!EdgeLight(player: SlowPlayer(), defaults: defaults).mayListen)
 }
 
+/// The panels are made but never ordered in: no player here says that anything plays.
+@MainActor @Test func aNoticeThatChangesNothingKeepsTheWindows() {
+	_ = NSApplication.shared
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	light.show()
+	let made = light.windows.map(ObjectIdentifier.init)
+	#expect(!made.isEmpty)
+	// sent for the Dock coming and going, and many times a second while HDR changes its headroom
+	NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+	#expect(light.windows.map(ObjectIdentifier.init) == made)
+
+	// macOS moves windows off a display that goes away, which may be back before the notice comes
+	light.windows[0].panel.setFrameOrigin(NSPoint(x: 77, y: 33))
+	NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+	#expect(light.windows.map(\.panel.frame) == NSScreen.screens.map(\.frame))
+
+	// what does change the windows still does
+	light.looks.change { $0.thickness = 1.5 }
+	#expect(light.windows.map(ObjectIdentifier.init) == made, "a setting that is only drawn")
+	if NSScreen.screens.contains(where: { $0.safeAreaInsets.top > 0 }) {
+		light.looks.change { $0.notch = false }
+		#expect(light.windows.map(ObjectIdentifier.init) != made, "the light's shape changed")
+	}
+}
+
 @MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
 	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
-	var kicks = 0
-	let ear = Ear.demo {
-		kicks += 1
-		light.kick()
-	}
-	light.ear = ear
-	light.update(.playing(track("A"), position: 0, readAt: .now))
 	/// How far the light is past where its steady speed alone would have it, long after it began.
 	func ahead() -> Double {
 		let later = CACurrentMediaTime() + 10
 		return light.motion.laps(at: later) - later / 2.8
 	}
-	let start = ahead()
-	while kicks < 3 { try? await Task.sleep(for: .milliseconds(20)) }
-	#expect(abs(ahead() - start - 3 * LightMotion.push) < 0.001)
+	// A kick that lands while the last push is under way cuts it short, and a busy machine hands two
+	// beats over that close. So only the kicks that come after it has died are measured.
+	var kicks = 0
+	var whole = 0
+	var last = -Double.infinity
+	light.ear = .demo {
+		let before = ahead()
+		let now = CACurrentMediaTime()
+		light.kick()
+		kicks += 1
+		if now - last > 2 * LightMotion.pushTime {
+			#expect(abs(ahead() - before - LightMotion.push) < 0.001)
+			whole += 1
+		}
+		last = now
+	}
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	while whole < 3 { try? await Task.sleep(for: .milliseconds(20)) }
 	light.update(.paused(track("A"), at: 1))
 	let after = kicks
 	try? await Task.sleep(for: .milliseconds(700))

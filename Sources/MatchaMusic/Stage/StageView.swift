@@ -84,8 +84,6 @@ import MatchaCore
 	// MARK: - what is shown
 
 	func render(resized: Bool = false) {
-		let next = isWordless && model.screen == .lyrics ? .art : model.screen
-		let previous = screen
 		let playback = model.state.playback
 		let track = playback?.track
 		let cover = track == nil ? nil : model.cover
@@ -93,7 +91,10 @@ import MatchaCore
 		let looks = light.looks
 		let look = looks.look
 		let offset = look.offset(song: track.map { songKey(title: $0.title, artist: $0.artist) }, output: looks.output?.id)
+		// before the screen is read, which may change with it: a change made while observing is not told again
 		model.lyricOffset = offset
+		let next = isWordless && model.screen == .lyrics ? .art : model.screen
+		let previous = screen
 		guard bounds.width > 0, bounds.height > 0 else { return }
 		(screen, size) = (next, bounds.size)
 
@@ -101,8 +102,6 @@ import MatchaCore
 		let changed = previous != nil && previous != next
 		let isClockChange = changed && (previous == .clock) != (next == .clock)
 		if changed {
-			// the keyboard does not stay on a button of the screen that went away
-			window?.makeFirstResponder(nil)
 			// the clock starts with nothing but itself
 			if next == .clock { hideControls() } else { wake() }
 		}
@@ -124,6 +123,10 @@ import MatchaCore
 
 		showTexts(next, playback: playback, layout: layout)
 		showButtons(next, playback: playback, layout: layout, isLightOn: isLightOn, over: reduceMotion ? 0 : move)
+		// the keyboard does not stay on a button that is gone, or one the clock has just put away
+		if let button = window?.firstResponder as? StageButton, button.isHidden || changed && isResting {
+			window?.makeFirstResponder(nil)
+		}
 
 		lyrics.frame = bounds
 		let isSung = model.isSinging && !isWordless
@@ -357,9 +360,18 @@ import MatchaCore
 		if window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
 	}
 
-	func settle() {
-		// a button that has the keyboard stays visible
-		guard screen?.isStage == true, !(window?.firstResponder is StageButton) else { return }
+	func settle(lettingGo: Bool = false) {
+		guard screen?.isStage == true else { return }
+		// a button that has the keyboard stays visible, but not for hours after the last key
+		if window?.firstResponder is StageButton {
+			guard lettingGo else {
+				rest = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+					MainActor.assumeIsolated { self?.settle(lettingGo: !NSWorkspace.shared.isVoiceOverEnabled) }
+				}
+				return
+			}
+			window?.makeFirstResponder(nil)
+		}
 		isResting = true
 		NSAnimationContext.runAnimationGroup { context in
 			context.duration = 0.6

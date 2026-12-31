@@ -55,7 +55,8 @@ enum WelcomeScreen: Equatable {
 
 	/// The one thing that makes macOS ask.
 	func connect() {
-		defaults.set(true, forKey: Self.key)
+		// the demo shares the app's settings, and must not say the real app was introduced
+		if !(music.player is DemoPlayer) { defaults.set(true, forKey: Self.key) }
 		music.start()
 	}
 
@@ -87,6 +88,12 @@ enum WelcomeScreen: Equatable {
 		guard model.music.isStarted else { return show() }
 		stage.start()
 		if settings { stage.showLook() } else { stage.open() }
+	}
+
+	/// Opening the app again, or a click on its Dock icon: the stage, or this window while the person is
+	/// not through it.
+	func reopen() {
+		if window != nil { show() } else if !stage.comeBack() { openStage() }
 	}
 
 	func show() {
@@ -168,7 +175,7 @@ struct WelcomeView: View {
 			return Page(
 				symbol: "music.note", title: "음악 앱을 연결합니다",
 				text: "버튼을 누르면 macOS가 MatchaMusic이 ‘음악’ 앱을\n제어해도 되는지 묻습니다. ‘허용’을 눌러 주세요.\n\n"
-					+ "지금 곡의 이름, 재생 위치, 앨범 아트를 읽고,\n재생 버튼이나 플레이리스트를 누를 때만 음악을 조작합니다.\n다른 권한은 묻지 않습니다.",
+					+ "지금 곡의 이름, 재생 위치, 앨범 아트를 읽고,\n재생 버튼이나 플레이리스트를 누를 때만 음악을 조작합니다.\n소리 권한은 설정에서 켤 때만 따로 묻습니다.",
 				main: ("음악 앱 연결", model.connect))
 		case .waiting:
 			return Page(

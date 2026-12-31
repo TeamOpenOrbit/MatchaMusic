@@ -255,7 +255,7 @@ public struct Constellation: LyricStyle {
 		if k >= 0 {
 			var shown: Float = 1
 			if k + 1 == words.count || song.floors[k + 1] == k + 1 {
-				shown -= ramp(time - max(words[k].start, words[k].end) - quietDelay, quietFade)
+				shown -= ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
 			}
 			if fresh, let coming {
 				shown *= 1 - ramp(time - (words[coming].start - nodes[coming].lead), max(min(nodes[coming].lead, clearing), 1e-3))
@@ -369,7 +369,7 @@ public struct Constellation: LyricStyle {
 				add(.word, j, [x, y], height, opacity, current: current, text: words[j].text)
 				guard let icon = song.icons[j] else { continue }
 				let beside = x + song.sides[j] * (song.widths[j] + 2 * song.gap + 1) * height / 2
-				add(.icon, j, [beside, y], height, opacity * (0.6 + 0.4 * current), current: current, text: icon)
+				add(.icon, j, [beside, y], height, opacity, current: current, text: icon)
 			}
 		}
 	}

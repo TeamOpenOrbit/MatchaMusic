@@ -134,15 +134,10 @@ enum Lyrics: Equatable {
 		coverFor = track.id
 		coverTask?.cancel()
 		coverTask = Task { [weak self, player] in
-			// a streaming song's cover can arrive late
-			for wait in [0, 3, 10] {
-				try? await Task.sleep(for: .seconds(wait))
-				if Task.isCancelled { return }
-				let data = try? await player.artwork(of: track.id)
+			await askForCover(of: track.id, from: player) { data in
 				let cover = await Cover.make(id: track.id, title: track.title, data: data)
 				guard !Task.isCancelled, let self, self.coverFor == track.id else { return }
 				if data != nil || self.cover?.id != track.id { self.cover = cover }
-				if data != nil { return }
 			}
 		}
 	}

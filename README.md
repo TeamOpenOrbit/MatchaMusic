@@ -28,7 +28,7 @@
 - **테두리 빛**: 앨범 아트에서 뽑은 색이 모든 화면의 가장자리를 돕니다. 다른 앱을 쓰는 동안에도 보이고, 클릭을 막지 않습니다.
 - **움직이는 가사**: 부르는 단어가 색 상자와 함께 나타나 아래에서부터 쌓입니다. 길게 부르는 단어는 크게 나오고, `비`나 `rain`처럼 뜻이 분명한 단어에는 아이콘이 붙습니다.
 - **앨범 아트 무대**: 간주가 길거나 가사가 없는 곡에서는 앨범 아트가 화면 가운데로 옵니다.
-- **시계 장면**: Mac의 잠금 화면처럼 큰 시계가 뜨고, 가사가 그 뒤의 배경화면처럼 흐릅니다. 노래가 없어도 화면이 꺼지지 않고, Mac을 덮으면 함께 꺼집니다.
+- **시계 장면**: Mac의 잠금 화면처럼 큰 시계가 뜨고, 가사가 그 뒤의 배경화면처럼 흐릅니다. 노래가 없어도 시계가 보이는 동안에는 화면이 꺼지지 않고, Mac을 덮으면 함께 꺼집니다.
 - **방해하지 않는 창**: 무대가 스스로 열릴 때 키보드 입력을 빼앗지 않습니다. 글을 쓰던 중이면 뒤에서 열립니다.
 
 무료이고, 계정과 광고가 없습니다.
@@ -42,6 +42,7 @@
 ### 필요한 것
 
 - macOS 15 이상의 Mac. Apple Silicon과 Intel용으로 빌드하지만, 실제로 실행해 본 것은 Apple Silicon의 macOS 27.3뿐입니다.
+- macOS 26에서는 보관함에 없는 곡을 읽지 못할 수 있습니다([Apple 개발자 포럼](https://developer.apple.com/forums/thread/798267)). 여기서 확인해 보지는 않았습니다.
 - Mac의 음악 앱(Apple Music)
 - 가사를 받을 인터넷 연결
 
@@ -127,6 +128,7 @@ Apple 공증을 받지 않은 앱이라 처음 한 번은 macOS가 막습니다.
 | 설정 | `defaults delete io.github.teamopenorbit.matchamusic` |
 | 그래픽 캐시 | `rm -rf "$(getconf DARWIN_USER_CACHE_DIR)io.github.teamopenorbit.matchamusic"` |
 | 음악 앱 권한 기록 | `tccutil reset AppleEvents io.github.teamopenorbit.matchamusic` |
+| 소리 권한 기록 | `tccutil reset AudioCapture io.github.teamopenorbit.matchamusic` |
 
 </details>
 

@@ -118,9 +118,9 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 	let words = song([(1, 0.4), (2, 0.4), (10, 0.4)])
 	#expect(nextMove(words, after: 0) == 1)
 	#expect(nextMove(words, after: 1) == 2)
-	#expect(nextMove(words, after: 2.5) == 2.4 + quietDelay, "a break follows the second word")
-	#expect(nextMove(words, after: 2.4 + quietDelay) == 10)
-	#expect(nextMove(words, after: 10) == 10.4 + quietDelay, "the song's last word")
+	#expect(nextMove(words, after: 2.5) == 2.4 + fadeAfter, "a break follows the second word")
+	#expect(nextMove(words, after: 2.4 + fadeAfter) == 10)
+	#expect(nextMove(words, after: 10) == 10.4 + fadeAfter, "the song's last word")
 	#expect(nextMove(words, after: 20) == nil)
 	#expect(nextMove([], after: 0) == nil)
 }
@@ -132,7 +132,7 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 		#expect(abs(stillness(style, words, at: 0) - 1) < 1e-9, "empty until the first word")
 		#expect(stillness(style, words, at: 1.05) == 0, "landing")
 		#expect(abs(stillness(style, words, at: 1.5) - 0.5) < 1e-9)
-		#expect(stillness(style, words, at: 2.4 + quietDelay + 0.1) == 0, "fading")
+		#expect(stillness(style, words, at: 2.4 + fadeAfter + 0.1) == 0, "fading")
 		#expect(abs(stillness(style, words, at: 5) - 5) < 1e-9, "empty through the break")
 		#expect(stillness(style, words, at: 20) == .infinity)
 	}
@@ -172,4 +172,12 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 		let rect = shape.rect(advance: 400, ink: 0...150, em: 200, roundness: roundness)
 		#expect(-rect.minX >= cut * 200 && rect.maxX - 400 >= cut * 200, "\(roundness)")
 	}
+}
+
+// a word blanked out with stars is a sung word, not a dash that trails the one before
+@Test func aBlankedWordStaysAWordOfItsOwn() {
+	let sung = sungWords(parseLrc("[00:01.00]**** the morning light\n[00:10.00]under **** skies"))
+	#expect(sung.map(\.text) == ["****", "the", "morning", "light", "under", "****", "skies"])
+	// one star alone marks a chorus and is not sung
+	#expect(sungWords(parseLrc("[00:01.00]* love you *\n[00:10.00]")).map(\.text) == ["love", "you *"])
 }

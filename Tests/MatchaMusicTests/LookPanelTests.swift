@@ -101,6 +101,16 @@ private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0
 
 private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 
+@MainActor @Test func choosingADisplayKeepsTheChoiceOfOneThatIsAway() throws {
+	let (panel, looks, _) = lookPanel("away")
+	// chosen while another monitor was connected
+	looks.change { $0.lyricScreens = ["C"] }
+	try click(panel, "외장 모니터에 가사 띄우기")
+	#expect(looks.look.lyricScreens == ["A", "B", "C"])
+	try click(panel, "내장 디스플레이에 가사 띄우기")
+	#expect(looks.look.lyricScreens == ["B", "C"])
+}
+
 /// Every control of the panel, worked once, changes its own setting and no other.
 @MainActor @Test func everyControlChangesItsSetting() throws {
 	let mac = FakeMac()

@@ -97,6 +97,28 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 	#expect(player.starts.withLock { $0 } == 2)
 }
 
+// the demo shares the app's settings: walking through it there is not having seen it
+@MainActor @Test func theDemoDoesNotCountTheIntroductionAsSeen() {
+	let defaults = scratch("demo")
+	let model = WelcomeModel(music: MusicStatus(player: DemoPlayer()), isMisplaced: false, defaults: defaults)
+	model.next()
+	model.connect()
+	#expect(model.music.isStarted && !model.isSeen)
+}
+
+@MainActor @Test func openingTheAppAgainIsAnswered() {
+	_ = NSApplication.shared
+	var opened = 0
+	AppDelegate.reopen = { opened += 1 }
+	defer { AppDelegate.reopen = {} }
+	let delegate: any NSApplicationDelegate = AppDelegate()
+	// with windows or without: the light's panels count as windows, and none of them opens anything
+	for hasVisibleWindows in [false, true] {
+		#expect(delegate.applicationShouldHandleReopen?(NSApp, hasVisibleWindows: hasVisibleWindows) == false)
+	}
+	#expect(opened == 2)
+}
+
 // Pictures of the first-run window in every state, drawn without putting it on a display:
 //   MATCHA_PICTURES=<folder> MATCHA_ICON=<icns> swift test --filter welcomePictures
 private let folder = ProcessInfo.processInfo.environment["MATCHA_PICTURES"]

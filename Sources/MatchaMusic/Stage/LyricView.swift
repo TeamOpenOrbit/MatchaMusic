@@ -90,12 +90,16 @@ struct LyricScene {
 		// a style that does not fill its area gets larger in the same room: it is set up smaller and zoomed back
 		let shrink = CGFloat(1 / max(zoom, 1))
 		let inner = area.insetBy(dx: area.width * (1 - shrink) / 2, dy: area.height * (1 - shrink) / 2)
+		let shape = kind.hasBox ? look.shape ?? .plain : nil
+		let roundness = look.roundness.map { CGFloat($0) } ?? roundnessOf(words, genre: song.genre)
+		var reach: @Sendable (String) -> Reach = { _ in Reach() }
+		if let shape { reach = boxReach(shape, roundness: roundness, face: face) }
 		let stage = Stage(
-			area: inner, seed: song.seed, still: reduceMotion, icons: look.icons != .off, size: zoom, width: wordWidth(in: face))
+			area: inner, seed: song.seed, still: reduceMotion, icons: look.icons != .off, size: zoom, width: wordWidth(in: face),
+			reach: reach)
 		let style = kind.style(words, on: stage)
 		let raster = WordRaster(
-			device: renderer.device, queue: renderer.queue, shape: kind.hasBox ? look.shape ?? .plain : nil,
-			roundness: look.roundness.map { CGFloat($0) } ?? roundnessOf(words, genre: song.genre), face: face)
+			device: renderer.device, shape: shape, roundness: roundness, face: face)
 		self.zoom = zoom
 		self.kind = kind
 		self.words = words
@@ -311,7 +315,8 @@ final class LyricView: NSView {
 	}
 
 	private func redraw() {
-		drawn = nil
+		// a rest that news cut short is not one to wake from: no frame would end it
+		(drawn, sleepsFor) = (nil, nil)
 		if isSeen { wake() }
 	}
 

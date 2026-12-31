@@ -116,6 +116,13 @@ class StageWindow: NSWindow {
 		show(asked: true)
 	}
 
+	/// Brings the window forward as it is: a stage left with Esc stays left. False when there is none.
+	func comeBack() -> Bool {
+		guard let window, window.isVisible || window.isMiniaturized else { return false }
+		show(asked: true)
+		return true
+	}
+
 	/// The settings, beside the stage, which opens for them: what they change is seen on it.
 	/// `activating` is off for a look at the app that must not take the keyboard.
 	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
@@ -181,13 +188,10 @@ class StageWindow: NSWindow {
 	/// their own while the stage shows a song. Esc there leaves the stage, which takes them away.
 	private func arrangeScreens() {
 		let screens = NSScreen.screens
-		let choice = looks.look.lyricScreens
 		let home = window?.screen?.id ?? screens.first?.id
-		let wanted = chosenScreens(choice, of: screens.map(\.id), automatic: home.map { [$0] } ?? [])
-		window?.stage.isWordless = home.map { !wanted.contains($0) } ?? false
-		// a clock without music has no words for another display to show
-		let hasStage = model.screen.isStage && model.state.isOpen
-		let elsewhere = hasStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
+		let (isOnStage, elsewhere) = model.state.wordDisplays(
+			choice: looks.look.lyricScreens, connected: screens.map(\.id), home: home, window: windowState())
+		window?.stage.isWordless = !isOnStage
 		for (id, other) in others where !elsewhere.contains(id) {
 			other.close()
 			others[id] = nil
@@ -199,6 +203,7 @@ class StageWindow: NSWindow {
 			}
 			// ordered once: doing it at every change would keep covering what is on that display
 			let other = WordsWindow(model: model, looks: looks)
+			other.stage = window
 			others[screen.id] = other
 			other.setFrame(screen.frame, display: true)
 			if NSApp.isActive || mayComeForward { other.orderFrontRegardless() } else { other.orderBack(nil) }
@@ -243,14 +248,26 @@ class StageWindow: NSWindow {
 		return made
 	}
 
+	/// `closing` is for the moment before AppKit says so itself.
+	private func windowState(closing: Bool = false) -> WindowState {
+		WindowState(
+			isVisible: window?.isVisible == true && !isDismissed && !closing, isMiniaturized: window?.isMiniaturized == true,
+			isHidden: NSApp.isHidden, canBeSeen: window?.occlusionState.contains(.visible) == true)
+	}
+
+	/// Keeps the display on until the activity is ended. The Mac itself is not held: with the display put
+	/// to sleep by hand it may sleep too.
+	static func holdDisplay() -> any NSObjectProtocol {
+		ProcessInfo.processInfo.beginActivity(
+			options: .idleDisplaySleepDisabled, reason: "무대나 시계를 보여 주는 중")
+	}
+
 	private func keepAwake(closing: Bool = false) {
-		// this holds off idle sleep only: closing the lid still puts the Mac to sleep
-		let wanted =
-			model.state.isWatched && looks.look.keepAwake ?? true && !isLocked && !closing && !NSApp.isHidden
-			&& window?.isVisible == true && window?.isMiniaturized != true
+		// this holds off the display's idle sleep only: closing the lid still puts the Mac to sleep
+		let wanted = model.state.holdsDisplay(
+			window: windowState(closing: closing), allowed: looks.look.keepAwake ?? true, isLocked: isLocked)
 		if wanted, awake == nil {
-			awake = ProcessInfo.processInfo.beginActivity(
-				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대나 시계를 보여 주는 중")
+			awake = Self.holdDisplay()
 		} else if !wanted, let awake {
 			ProcessInfo.processInfo.endActivity(awake)
 			self.awake = nil
@@ -271,8 +288,18 @@ class StageWindow: NSWindow {
 		NSApp.setActivationPolicy(.accessory)
 	}
 
-	func windowDidMiniaturize(_ notification: Notification) { keepAwake(closing: true) }
-	func windowDidDeminiaturize(_ notification: Notification) { keepAwake() }
+	// covered, uncovered, or left behind on another Space
+	func windowDidChangeOcclusionState(_ notification: Notification) { keepAwake() }
+	// the words on other displays go and come back with the stage, which tells nobody else
+	func windowDidMiniaturize(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake(closing: true)
+	}
+
+	func windowDidDeminiaturize(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake()
+	}
 	func windowDidEnterFullScreen(_ notification: Notification) { window?.stage.render() }
 	func windowDidExitFullScreen(_ notification: Notification) { window?.stage.render() }
 
@@ -280,7 +307,10 @@ class StageWindow: NSWindow {
 
 	@objc private func screensChanged(_ notification: Notification) { arrangeScreens() }
 
-	@objc private func hiddenChanged(_ notification: Notification) { keepAwake() }
+	@objc private func hiddenChanged(_ notification: Notification) {
+		arrangeScreens()
+		keepAwake()
+	}
 
 	@objc private func systemChanged(_ notification: Notification) {
 		window?.stage.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

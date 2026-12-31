@@ -9,7 +9,7 @@ public func nextMove(_ words: [Word], after time: Double) -> Double? {
 	}
 	var next = low < words.count ? words[low].start : nil
 	if low > 0, low == words.count || followsBreak(words, low) {
-		let fade = max(words[low - 1].start, words[low - 1].end) + quietDelay
+		let fade = max(words[low - 1].start, words[low - 1].end) + fadeAfter
 		if fade > time { next = min(fade, next ?? fade) }
 	}
 	return next

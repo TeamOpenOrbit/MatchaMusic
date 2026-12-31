@@ -12,7 +12,9 @@ import MatchaCore
 	private let clip = CALayer()
 	private let picture = CALayer()
 	private var shown: (image: CGImage, backdrop: CGImage)?
-	private var isDrifting = false
+	/// Seconds the cover has drifted before it was last held, and when it went on since.
+	private var driftedFor = 0.0
+	private var driftsSince: CFTimeInterval?
 	/// How opaque the card and its shadow are while whole.
 	private var card: (clip: Float, drop: Float) = (0, 0)
 	/// How much of the card has gone to dust.
@@ -130,8 +132,10 @@ import MatchaCore
 			clip.cornerRadius = radius
 			clip.borderWidth = border
 			clip.borderColor = CGColor(gray: 0.6, alpha: 0.3)
-			// inside the frame on the start screen, and past it never
-			picture.frame = CGRect(origin: .zero, size: frame.size).insetBy(dx: border, dy: border)
+			// inside the frame on the start screen, and past it never; by size and middle, as `frame` means
+			// something else while the drift is held part way
+			picture.bounds.size = CGRect(origin: .zero, size: frame.size).insetBy(dx: border, dy: border).size
+			picture.position = CGPoint(x: frame.width / 2, y: frame.height / 2)
 			picture.cornerRadius = layout.coverRadius
 			picture.masksToBounds = true
 			// dark is not black: a cover that stands alone melts into the background
@@ -166,37 +170,35 @@ import MatchaCore
 		return across
 	}
 
-	/// The slow zoom of the cover: 100 to 106 % and back every 20 s. A stop holds it where it is.
+	/// The slow zoom of the cover: 100 to 106 % and back every 20 s. A stop holds it where it is, and
+	/// not by stopping the layer's clock, which would hold the next cover and the next layout too.
 	func drift(_ on: Bool, allowed: Bool) {
 		guard allowed else {
 			picture.removeAnimation(forKey: "drift")
-			(picture.speed, picture.timeOffset, picture.beginTime, isDrifting) = (1, 0, 0, false)
+			(picture.transform, driftedFor, driftsSince) = (CATransform3DIdentity, 0, nil)
 			return
 		}
-		if picture.animation(forKey: "drift") == nil {
-			guard on else { return }
+		guard on != (driftsSince != nil) else { return }
+		CATransaction.begin()
+		CATransaction.setDisableActions(true)
+		defer { CATransaction.commit() }
+		if on {
 			let move = CABasicAnimation(keyPath: "transform")
 			let side = picture.bounds.width
+			move.fromValue = CATransform3DIdentity
 			move.toValue = CATransform3DScale(CATransform3DMakeTranslation(0.012 * side, -0.01 * side, 0), 1.06, 1.06, 1)
 			move.duration = 10
 			move.autoreverses = true
 			move.repeatCount = .infinity
 			move.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
 			move.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
-			(picture.speed, picture.timeOffset, picture.beginTime) = (1, 0, 0)
+			move.timeOffset = driftedFor
 			picture.add(move, forKey: "drift")
-			isDrifting = true
-			return
-		}
-		guard on != isDrifting else { return }
-		isDrifting = on
-		if on {
-			let stopped = picture.timeOffset
-			(picture.speed, picture.timeOffset, picture.beginTime) = (1, 0, 0)
-			picture.beginTime = picture.convertTime(CACurrentMediaTime(), from: nil) - stopped
-		} else {
-			picture.timeOffset = picture.convertTime(CACurrentMediaTime(), from: nil)
-			picture.speed = 0
+			driftsSince = CACurrentMediaTime()
+		} else if let since = driftsSince {
+			picture.transform = (picture.presentation() ?? picture).transform
+			picture.removeAnimation(forKey: "drift")
+			(driftedFor, driftsSince) = (driftedFor + CACurrentMediaTime() - since, nil)
 		}
 	}
 
