@@ -11,7 +11,7 @@ enum LyricStyleKind: String, CaseIterable, Sendable {
 }
 
 /// What a song is for the lyrics.
-struct LyricSong: Sendable {
+struct LyricSong: Equatable, Sendable {
 	let words: [Word]
 	let genre: String
 	/// From the song: the same song always gets the same offsets and icon sides.
@@ -88,6 +88,9 @@ struct LyricScene {
 final class LyricView: NSView {
 	/// The link restarts this long before the next word, so that its first frame is not late.
 	static let early = 0.06
+	/// The same after more than a second of rest: the display shows the first new frame after one some
+	/// 50 ms late, so the old picture is sent again until then.
+	static let earlyAfterRest = 0.25
 
 	var kind: LyricStyleKind { didSet { if kind != oldValue { rebuild() } } }
 	/// The rectangle the lyrics may use, in heights of this view, from its top left.
@@ -110,6 +113,8 @@ final class LyricView: NSView {
 	/// Whether frames are asked for, and the seconds after which they are again when not.
 	private(set) var isAwake = false
 	private(set) var sleepsFor: Double?
+	/// Woken from a long rest: every frame is drawn until the picture changes.
+	private var isDue = false
 
 	/// `songTime` turns a time of `CACurrentMediaTime`'s clock into seconds into the song.
 	init(
@@ -221,6 +226,7 @@ final class LyricView: NSView {
 	private func wake() {
 		timer?.invalidate()
 		timer = nil
+		isDue = (sleepsFor ?? 0) > 1 - Self.earlyAfterRest
 		sleepsFor = nil
 		isAwake = true
 		link?.isPaused = false
@@ -260,12 +266,13 @@ final class LyricView: NSView {
 		let placed = scene.style.layout(at: time)
 		var presented: CAMetalDrawable?
 		var complete = true
-		if placed != drawn {
+		if placed != drawn || isDue {
 			if let drawable = metal.nextDrawable(), let commands = scene.commandBuffer() {
 				complete = scene.draw(placed, at: time, into: drawable.texture, with: commands)
 				commands.present(drawable)
 				commands.commit()
 				presented = drawable
+				if drawn != nil, placed != drawn { isDue = false }
 				drawn = complete ? placed : nil
 			} else {
 				complete = false
@@ -273,8 +280,8 @@ final class LyricView: NSView {
 		}
 		let still = !complete ? 0 : playing ? stillness(scene.style, scene.words, at: time) : .infinity
 		// shorter than a frame is not worth a timer
-		if still > Self.early + 1.0 / 60 {
-			sleep(for: still.isFinite ? still - Self.early : nil)
+		if still > Self.early + 1.0 / 60, !isDue {
+			sleep(for: still.isFinite ? still - (still > 1 ? Self.earlyAfterRest : Self.early) : nil)
 		} else {
 			(isAwake, sleepsFor) = (true, nil)
 		}
