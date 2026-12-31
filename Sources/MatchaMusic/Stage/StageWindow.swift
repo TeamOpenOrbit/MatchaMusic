@@ -72,8 +72,8 @@ class StageWindow: NSWindow {
 	private(set) var panel: LookPanel?
 	/// The words on the other displays that were chosen, by display.
 	private var others: [String: WordsWindow] = [:]
-	/// How the panel reaches the app's update check, once there is one.
-	var updates: LookPanel.Updates?
+	/// For the panel; nil in the demo and in a build without a version.
+	var updates: UpdateCheck?
 	/// The person closed the window: it stays closed until the music starts anew, or they ask for it.
 	private var isDismissed = false
 	private var isStarted = false
@@ -94,7 +94,7 @@ class StageWindow: NSWindow {
 		isStarted = true
 		looks.followOutput()
 		model.follow()
-		follow()
+		keepShowing { [weak self] in self?.apply() }
 		NotificationCenter.default.addObserver(
 			self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
 		NSWorkspace.shared.notificationCenter.addObserver(
@@ -124,9 +124,8 @@ class StageWindow: NSWindow {
 	}
 
 	/// The settings, beside the stage, which opens for them: what they change is seen on it.
-	/// `activating` is off for a look at the app that must not take the keyboard.
-	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
-		if activating { open() } else { show(asked: false) }
+	func showLook(_ section: LookSection? = nil) {
+		open()
 		guard let window else { return }
 		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates, light: light)
 		self.panel = panel
@@ -135,7 +134,7 @@ class StageWindow: NSWindow {
 			place(panel, beside: window)
 			window.addChildWindow(panel, ordered: .above)
 		}
-		if activating { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+		panel.makeKeyAndOrderFront(nil)
 	}
 
 	/// False when it was not open.
@@ -162,14 +161,6 @@ class StageWindow: NSWindow {
 	/// the focus by itself; it also stays behind their window unless they are in Music or have stopped typing.
 	static func comesForward(frontmost: String?, secondsSinceKey: Double) -> Bool {
 		frontmost == MusicApp.bundleID || secondsSinceKey >= 5
-	}
-
-	private func follow() {
-		withObservationTracking {
-			apply()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
 	}
 
 	private func apply() {

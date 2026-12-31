@@ -10,20 +10,11 @@ struct LightRenderer {
 	private let pipeline: MTLRenderPipelineState
 
 	init?() {
-		guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
-		self.device = device
-		self.queue = queue
-		do {
-			let library = try device.makeLibrary(source: Self.shader, options: nil)
-			let descriptor = MTLRenderPipelineDescriptor()
-			descriptor.vertexFunction = library.makeFunction(name: "corners")
-			descriptor.fragmentFunction = library.makeFunction(name: "light")
-			descriptor.colorAttachments[0].pixelFormat = Self.format
-			pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-		} catch {
-			NSLog("Edge light shader failed: %@", String(describing: error))
-			return nil
-		}
+		guard
+			let pass = metalPass(
+				"Edge light", shader: Self.shader, vertex: "corners", fragment: "light", format: Self.format, blends: false)
+		else { return nil }
+		(device, queue, pipeline) = pass
 	}
 
 	/// Where every pixel of a display sits: its place on the ring, its depth, and its share of the

@@ -13,26 +13,11 @@ struct LyricRenderer: Sendable {
 	static let shared = LyricRenderer()
 
 	init?() {
-		guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
-		self.device = device
-		self.queue = queue
-		do {
-			let library = try device.makeLibrary(source: Self.shader, options: nil)
-			let descriptor = MTLRenderPipelineDescriptor()
-			descriptor.vertexFunction = library.makeFunction(name: "bend")
-			descriptor.fragmentFunction = library.makeFunction(name: "paint")
-			let color = descriptor.colorAttachments[0]!
-			color.pixelFormat = Self.format
-			color.isBlendingEnabled = true
-			color.sourceRGBBlendFactor = .one
-			color.sourceAlphaBlendFactor = .one
-			color.destinationRGBBlendFactor = .oneMinusSourceAlpha
-			color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-			pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-		} catch {
-			NSLog("Lyric shader failed: %@", String(describing: error))
-			return nil
-		}
+		guard
+			let pass = metalPass(
+				"Lyric", shader: Self.shader, vertex: "bend", fragment: "paint", format: Self.format, blends: true)
+		else { return nil }
+		(device, queue, pipeline) = pass
 	}
 
 	/// The same layout as `Quad` in the shader.

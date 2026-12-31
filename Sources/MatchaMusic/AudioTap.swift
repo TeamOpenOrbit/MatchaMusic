@@ -162,7 +162,7 @@ final class AudioTap: Sendable {
 		return status == noErr
 	}
 
-	private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+	static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
 		AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 	}
 

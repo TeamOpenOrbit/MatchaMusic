@@ -6,13 +6,6 @@ import Testing
 
 @testable import MatchaMusic
 
-/// Defaults of a test of its own, empty.
-func scratchSuite(_ name: String) -> UserDefaults {
-	let defaults = UserDefaults(suiteName: "MatchaMusicTests." + name)!
-	defaults.removePersistentDomain(forName: "MatchaMusicTests." + name)
-	return defaults
-}
-
 /// A Mac that only remembers what it was asked.
 @MainActor final class FakeMac {
 	var displays = [PanelSystem.Display(id: "A", name: "내장 디스플레이", hasNotch: true), .init(id: "B", name: "외장 모니터", hasNotch: false)]
@@ -36,7 +29,7 @@ private let berry = DemoPlayer.songs[0].track
 
 /// A panel over a playing demo song, in no window on any display.
 @MainActor func lookPanel(
-	_ name: String, mac: FakeMac = FakeMac(), updates: LookPanel.Updates? = nil, light: EdgeLight? = nil
+	_ name: String, mac: FakeMac = FakeMac(), updates: UpdateCheck? = nil, light: EdgeLight? = nil
 ) -> (LookPanel, LookStore, StageModel) {
 	_ = NSApplication.shared
 	let looks = LookStore(defaults: scratchSuite(name), output: OutputDevice(id: "speaker", name: "MacBook 스피커"))
@@ -47,13 +40,11 @@ private let berry = DemoPlayer.songs[0].track
 	return (panel, looks, model)
 }
 
-private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." })
-
-@MainActor private func key(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
+/// An update check that has found a newer version, and asks nobody.
+@MainActor var someUpdates: UpdateCheck {
+	let defaults = scratchSuite("someUpdates")
+	defaults.set("1.2.0", forKey: UpdateCheck.latestKey)
+	return UpdateCheck(current: "1.0.0", defaults: defaults, fetch: { _ in throw CancellationError() })
 }
 
 @MainActor private func spoken(_ control: NSControl) -> String {
@@ -156,7 +147,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	try expect({ $0.roundness = 0.8 }, { try slide(panel, "모서리 곡률", to: 0.8) }, "corners")
 	try expect({ $0.icons = .behind }, { try choose(panel, "아이콘", segment: 2) }, "icons")
 
-	let key = songKey(title: berry.title, artist: berry.artist)
+	let key = berry.key
 	func step(_ name: String, by steps: Int) throws {
 		let stepper = try #require(try control(panel, name) as? NSStepper)
 		stepper.integerValue += steps
@@ -221,7 +212,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	let (panel, looks, _) = lookPanel("again")
 	try slide(panel, "크기", to: 0.8)
 	try click(panel, "구름")
-	let again = LookStore(defaults: UserDefaults(suiteName: "MatchaMusicTests.again")!)
+	let again = LookStore(defaults: UserDefaults(suiteName: suiteName("again"))!)
 	#expect(again.look == looks.look && again.look.shape == .cloud && again.look.size == 0.8)
 }
 
@@ -269,13 +260,13 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 		#expect(stops.first === panel.content.sections && stops.last === panel.content.reset, "\(section)")
 		_ = panel.makeFirstResponder(nil)
 		let reached = stops.indices.map { _ -> NSResponder? in
-			key(panel, 48, "\t")
+			press(panel, 48, "\t")
 			return panel.firstResponder
 		}
 		#expect(zip(reached, stops).allSatisfy { $0 === $1 }, "\(section)")
-		key(panel, 48, "\t")
+		press(panel, 48, "\t")
 		#expect(panel.firstResponder === stops.first, "and around")
-		key(panel, 48, "\t", modifiers: .shift)
+		press(panel, 48, "\t", modifiers: .shift)
 		#expect(panel.firstResponder === stops.last)
 	}
 }
@@ -287,23 +278,23 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 		_ = panel.makeFirstResponder(found)
 	}
 	try focus("테두리 빛")
-	key(panel, 49, " ")
+	press(panel, 49, " ")
 	#expect(looks.look.light == false)
 	try focus("굵기")
-	key(panel, 124)
-	key(panel, 124)
+	press(panel, 124)
+	press(panel, 124)
 	#expect(looks.look.thickness == 1.1)
 	try focus("움직임")
-	key(panel, 124)
+	press(panel, 124)
 	#expect(looks.look.motion == .slow)
 	try focus("색")
-	key(panel, 125)
+	press(panel, 125)
 	#expect(looks.look.lightColors == .two)
 	try focus("번개")
-	key(panel, 49, " ")
+	press(panel, 49, " ")
 	#expect(looks.look.shape == .bolt)
 	try focus("이 곡 가사 시간")
-	key(panel, 126)
+	press(panel, 126)
 	#expect(looks.look.songOffsets.values.first == 1)
 }
 
@@ -320,7 +311,9 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	panel.content.section = .words
 	panel.content.layoutSubtreeIfNeeded()
 	#expect(!cards[0].preview.isHidden)
-	#expect(cards.contains { $0.preview.isHidden } == false || cards.last!.preview.isHidden, "what is scrolled away is hidden")
+	let scrolled = cards[0].enclosingScrollView!.contentView
+	scrolled.scroll(to: NSPoint(x: 0, y: 700))
+	#expect(cards[0].preview.isHidden, "what is scrolled away is hidden")
 }
 
 @MainActor private func drawn(_ view: LyricView, at clock: Double) async -> [Placed] {
@@ -372,9 +365,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	let (panel, _, _) = lookPanel("close")
 	let parent = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
 	parent.addChildWindow(panel, ordered: .above)
-	let closing = NSEvent.keyEvent(
-		with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: panel.windowNumber, context: nil,
-		characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+	let closing = keyDown(panel, 13, "w", modifiers: .command)
 	#expect(panel.performKeyEquivalent(with: closing))
 	#expect(panel.parent == nil && !panel.isVisible)
 }
@@ -402,4 +393,20 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	light.hearsNothing = true
 	panel.content.refresh()
 	#expect(says("‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요"))
+}
+
+@MainActor @Test func everythingGoingBackStopsTheListeningToo() {
+	let defaults = scratchSuite("resetListening")
+	let light = EdgeLight(player: FakePlayer(), defaults: defaults)
+	var listens = false
+	light.ear = Ear { listens = $0 }
+	light.update(.playing(berry, position: 0, readAt: .now))
+	light.startListening()
+	#expect(listens)
+	let (panel, _, _) = lookPanel("resetListeningLook", light: light)
+	#expect(panel.content.reset.isEnabled, "listening is something to undo")
+	panel.content.reset.performClick(nil)
+	#expect(!light.mayListen && !listens)
+	#expect(!EdgeLight(player: FakePlayer(), defaults: defaults).mayListen, "and stays off after a relaunch")
+	#expect(!panel.content.reset.isEnabled)
 }

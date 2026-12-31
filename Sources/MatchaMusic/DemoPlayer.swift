@@ -69,7 +69,6 @@ actor DemoPlayer: Player {
 	/// Where the song was at `since`.
 	private var position = 0.0
 	private var since = ContinuousClock.now
-	private var started = false
 	private var current: Playback?
 	private var subscribers: [AsyncStream<Playback>.Continuation] = []
 	private var songEnd: Task<Void, Never>?
@@ -79,8 +78,6 @@ actor DemoPlayer: Player {
 	}
 
 	func start() {
-		guard !started else { return }
-		started = true
 		since = .now
 		publish()
 	}
@@ -170,12 +167,9 @@ actor DemoPlayer: Player {
 				data: nil, width: 600, height: 600, bitsPerComponent: 8, bytesPerRow: 0, space: space,
 				bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
 		else { return nil }
-		func fill(_ color: SIMD3<Float>) {
-			context.setFillColor(red: CGFloat(color.x), green: CGFloat(color.y), blue: CGFloat(color.z), alpha: 1)
-		}
-		fill(song.background)
+		context.setFillColor(song.background.cgColor)
 		context.fill(CGRect(x: 0, y: 0, width: 600, height: 600))
-		fill(song.shape)
+		context.setFillColor(song.shape.cgColor)
 		context.fillEllipse(in: CGRect(x: 130, y: 130, width: 340, height: 340))
 		return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
 	}

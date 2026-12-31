@@ -44,6 +44,7 @@ private func fixtures() throws -> Colors {
 }
 
 @Test func aTitleAlwaysGivesTheSameColor() {
-	#expect(titleColor("Paper Lanterns") == titleColor("Paper Lanterns"))
-	#expect(titleColor("Paper Lanterns") != titleColor("Paper Lantern"))
+	// the saved word offsets are kept under this number, so it must not change from one build to the next
+	#expect(textSeed("Paper Lanterns") == 0x8c8330894670c11a)
+	#expect(titleColors("Paper Lanterns") != titleColors("Paper Lantern"))
 }

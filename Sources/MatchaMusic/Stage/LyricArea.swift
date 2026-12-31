@@ -45,8 +45,7 @@ import MatchaCore
 		view?.colors = colors
 		view?.area = area
 		guard isNews else { return }
-		let isPlaying = if case .playing = playback { true } else { false }
-		view?.follow(playing: isPlaying)
+		view?.follow(playing: playback.isPlaying)
 	}
 
 	override func hitTest(_ point: NSPoint) -> NSView? { nil }

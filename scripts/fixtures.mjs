@@ -1,5 +1,5 @@
 // Runs the web demo's lyric rules over made-up inputs and saves what they answer,
-// so the Swift port can be checked against them.
+// so the Swift port can be checked against them. The demo is github.com/whi02/MatchaMusic at a19a7a9.
 //   node scripts/fixtures.mjs <path to the demo>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 const demo = resolve(process.argv[2] ?? '.');
 const load = (file) => import(pathToFileURL(resolve(demo, file)));
 const { parseLrc, parseLyricsfile, pickRecord } = await load('lyrics.mjs');
-const { floorAt, hasDarkEdge, heldAt, iconFor, lineIndexAt, paceAt, pickColors, quietAt, roundnessOf, toRows } = await load('public/logic.js');
+const { hasDarkEdge, heldAt, iconFor, lineIndexAt, pickColors, quietAt, roundnessOf, toRows } = await load('public/logic.js');
 
 const lrc = [
   '',
@@ -194,7 +194,7 @@ const timelines = [
   words: list,
   at: [0, 1, 7.8, 7.9, 8, 8.5, 11.1, 11.2, 12, 14.5, 15.2, 20, 25, 28.7, 28.8, 28.9, 29.5, 32, 40, 60].map((t) => {
     const index = lineIndexAt(list, t);
-    return { t, index, quiet: quietAt(list, index, t), floor: floorAt(list, t), pace: paceAt(list, t) };
+    return { t, index, quiet: quietAt(list, index, t) };
   }),
 }));
 

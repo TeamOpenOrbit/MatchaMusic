@@ -4,12 +4,7 @@ import Metal
 import QuartzCore
 
 enum LyricStyleKind: String, CaseIterable, Sendable {
-	/// 스택
-	case stack
-	/// 휜 스택
-	case bent
-	/// 별자리
-	case constellation
+	case stack, bent, constellation
 
 	/// Anything unknown is the automatic one.
 	init(_ look: Look) { self = look.style.flatMap(Self.init(rawValue:)) ?? .stack }
@@ -57,7 +52,7 @@ struct LyricSong: Equatable, Sendable {
 
 extension LyricSong {
 	init(_ words: [Word], of track: Track) {
-		self.init(words: words, genre: track.genre, seed: textSeed(track.title + "\n" + track.artist))
+		self.init(words: words, genre: track.genre, seed: track.seed)
 	}
 }
 

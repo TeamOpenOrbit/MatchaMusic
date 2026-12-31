@@ -48,13 +48,6 @@ private func cover(_ color: SIMD3<Float>) -> Data? {
 	DemoPlayer.cover(of: .init("0", "t", background: color, shape: color))
 }
 
-@MainActor private func scratchDefaults() -> UserDefaults {
-	let name = "MatchaMusicTests.edgeLight"
-	let defaults = UserDefaults(suiteName: name)!
-	defaults.removePersistentDomain(forName: name)
-	return defaults
-}
-
 @MainActor private func target(of light: EdgeLight) -> SIMD3<Float> {
 	let value = light.fade.target
 	return [value.x, value.y, value.z]
@@ -64,9 +57,9 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aLateCoverOfAnEarlierSongColoursNothing() async throws {
 	let player = SlowPlayer()
-	let light = EdgeLight(player: player, defaults: scratchDefaults())
-	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColor))
-	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
+	let light = EdgeLight(player: player, defaults: scratchSuite("edgeLight"))
+	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColors)?.first)
+	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColors)?.first)
 
 	light.update(.playing(track("A"), position: 0, readAt: .now))
 	await player.question("A")
@@ -78,7 +71,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 
 	light.update(.playing(track("C"), position: 0, readAt: .now))
 	await player.answer("C", nil)
-	#expect(close(target(of: light), titleColor("Song C")))
+	#expect(close(target(of: light), titleColors("Song C")[0]))
 	#expect(!close(red, blue))
 }
 
@@ -96,18 +89,18 @@ private final class StreamingPlayer: Player {
 
 @MainActor @Test(.timeLimit(.minutes(1))) func aCoverThatComesLateStillColoursTheLight() async throws {
 	let data = try #require(cover([0.2, 0.2, 0.8]))
-	let blue = try #require(coverColor(data))
+	let blue = try #require(coverColors(data)?.first)
 	let light = EdgeLight(player: StreamingPlayer(data), defaults: scratchSuite("lateCover"))
 	light.update(.playing(track("A"), position: 0, readAt: .now))
 	// asked again after 3 s; news of the same song in between asks for nothing of its own
 	light.update(.paused(track("A"), at: 1))
 	for _ in 0..<1500 where !close(target(of: light), blue) { try? await Task.sleep(for: .milliseconds(10)) }
 	let seen = target(of: light)
-	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColor("Song A"))")
+	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColors("Song A")[0])")
 }
 
 @MainActor @Test func theLightFollowsThePlayer() {
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	var settled: Double { light.motion.speed(at: CACurrentMediaTime() + 10) }
 	light.update(.closed)
 	#expect(light.fade.target.w == 0 && settled == 0)
@@ -134,7 +127,7 @@ private final class StreamingPlayer: Player {
 }
 
 @MainActor @Test func theSwitchStaysWhereItWasLeft() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	#expect(light.isOn)
 	light.isOn = false
@@ -145,7 +138,7 @@ private final class StreamingPlayer: Player {
 	#expect(light.frameRate == 30)
 	light.frameRate = 60
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 60)
-	defaults.set(0, forKey: Look.rateKey)
+	defaults.set(["frameRate": 0], forKey: Look.key)
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 30)
 }
 
@@ -159,7 +152,7 @@ private final class StreamingPlayer: Player {
 }
 
 @Test func theDemoHasClearColours() throws {
-	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColor)) }
+	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColors)?.first) }
 	#expect(colors[0].x > 0.8 && colors[0].y < 0.5)
 	#expect(colors[1].x > 0.8 && colors[1].y > 0.4 && colors[1].z < 0.3)
 	#expect(colors[2].max() - colors[2].min() < 0.1)
@@ -218,7 +211,7 @@ struct Frame {
 }
 
 @MainActor @Test func musicIsHeardOnlyWhileAPushWouldBeSeen() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	var listens = false
 	light.ear = Ear { listens = $0 }
@@ -248,7 +241,7 @@ struct Frame {
 }
 
 @MainActor @Test func anEarThatNeedsNoPermissionListensAtOnceAndAsksForNone() {
-	let defaults = scratchDefaults()
+	let defaults = scratchSuite("edgeLight")
 	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
 	var listens = false
 	light.ear = Ear(needsAsking: false) { listens = $0 }
@@ -261,7 +254,7 @@ struct Frame {
 /// The panels are made but never ordered in: no player here says that anything plays.
 @MainActor @Test func aNoticeThatChangesNothingKeepsTheWindows() {
 	_ = NSApplication.shared
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	light.show()
 	let made = light.windows.map(ObjectIdentifier.init)
 	#expect(!made.isEmpty)
@@ -284,7 +277,7 @@ struct Frame {
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
-	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchSuite("edgeLight"))
 	/// How far the light is past where its steady speed alone would have it, long after it began.
 	func ahead() -> Double {
 		let later = CACurrentMediaTime() + 10

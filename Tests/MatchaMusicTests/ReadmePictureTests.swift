@@ -17,7 +17,7 @@ private let folder = ProcessInfo.processInfo.environment["MATCHA_README"]
 	for (name, index, time, laps) in [("stage-berry", 0, 14.4, 0.85), ("stage-lantern", 1, 22.7, 0.35)] {
 		let song = DemoPlayer.songs[index]
 		let data = try #require(DemoPlayer.cover(of: song))
-		let defaults = try #require(UserDefaults(suiteName: "MatchaMusicTests.readme"))
+		let defaults = scratchSuite("readme")
 		let player = FakePlayer(covers: [song.track.id: data])
 		let model = StageModel(player: player, lyrics: DemoPlayer.lines)
 		let view = StageView(model: model, light: EdgeLight(player: player, defaults: defaults))
@@ -54,7 +54,7 @@ private let folder = ProcessInfo.processInfo.environment["MATCHA_README"]
 		let lights = try #require(LightRenderer())
 		let map = try #require(lights.map(of: ScreenShape(width: Float(size.width), height: Float(size.height)), scale: Float(scale)))
 		let light = try Frame(
-			Ring(laps: laps, breath: 0, time: 0, color: SIMD4(try #require(coverColor(data)), 1)), map: map, renderer: lights)
+			Ring(laps: laps, breath: 0, time: 0, color: SIMD4(try #require(coverColors(data)?.first), 1)), map: map, renderer: lights)
 
 		let context = try #require(
 			CGContext(

@@ -42,7 +42,7 @@ private func write(_ frame: Frame, over ground: UInt8, scale: Float, to name: St
 }
 
 private func color(ofSong index: Int) throws -> SIMD4<Float> {
-	let rgb = try #require(DemoPlayer.cover(of: DemoPlayer.songs[index]).flatMap(coverColor))
+	let rgb = try #require(DemoPlayer.cover(of: DemoPlayer.songs[index]).flatMap(coverColors)?.first)
 	return SIMD4(rgb, 1)
 }
 

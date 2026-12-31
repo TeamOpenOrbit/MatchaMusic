@@ -247,16 +247,13 @@ public struct Constellation: LyricStyle {
 	public func layout(at time: Double) -> [Placed] {
 		if nodes.isEmpty { return [] }
 		let words = song.words
-		let k = song.started(by: time)
+		let k = wordIndex(words, at: time) ?? -1
 		var coming: Int?
 		if k + 1 < words.count, time >= words[k + 1].start - nodes[k + 1].lead { coming = k + 1 }
 		let fresh = coming.map { nodes[$0].sky == $0 } ?? false
 		var placed: [Placed] = []
 		if k >= 0 {
-			var shown: Float = 1
-			if k + 1 == words.count || song.floors[k + 1] == k + 1 {
-				shown -= ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
-			}
+			var shown = song.shown(k, at: time)
 			if fresh, let coming {
 				shown *= 1 - ramp(time - (words[coming].start - nodes[coming].lead), max(min(nodes[coming].lead, clearing), 1e-3))
 			}
@@ -368,8 +365,7 @@ public struct Constellation: LyricStyle {
 				let x = song.wordX(j, middle: node.star.x, height: height)
 				add(.word, j, [x, y], height, opacity, current: current, text: words[j].text)
 				guard let icon = song.icons[j] else { continue }
-				let beside = x + song.sides[j] * (song.widths[j] + 2 * song.gap + 1) * height / 2
-				add(.icon, j, [beside, y], height, opacity, current: current, text: icon)
+				add(.icon, j, [song.iconX(j, beside: x, height: height), y], height, opacity, current: current, text: icon)
 			}
 		}
 	}

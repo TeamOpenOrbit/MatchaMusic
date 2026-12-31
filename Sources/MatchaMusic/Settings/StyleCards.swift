@@ -2,11 +2,13 @@ import AppKit
 import MatchaCore
 
 extension LyricStyleKind {
-	/// A style that is not listed still gets a card, under its own name. `zoom` is for one whose words
-	/// are too small to make out on a card.
-	var card: (name: String, zoom: Double) {
-		let known: [String: (String, Double)] = ["stack": ("스택", 1), "bent": ("휜 스택", 1), "constellation": ("별자리", 2.2)]
-		return known[rawValue] ?? (rawValue, 1)
+	/// `zoom` is for a style whose words are too small to make out on a card.
+	var card: (name: String, zoom: Double?) {
+		switch self {
+		case .stack: ("스택", nil)
+		case .bent: ("휜 스택", nil)
+		case .constellation: ("별자리", 2.2)
+		}
 	}
 }
 

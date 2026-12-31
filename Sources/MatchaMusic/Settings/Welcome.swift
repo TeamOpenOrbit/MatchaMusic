@@ -256,7 +256,7 @@ struct WelcomeView: View {
 }
 
 private extension Color {
-	static let matcha = Color(.sRGB, red: 0.66, green: 0.83, blue: 0.44)
+	static let matcha = Color(cgColor: MatchaMusic.matcha.cgColor)
 }
 
 /// The stage's buttons: matcha for the way forward, dark glass for the other.

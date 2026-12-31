@@ -4,22 +4,11 @@ import Testing
 
 private let rate = 48_000.0
 
-private struct Noise: RandomNumberGenerator {
-	var state: UInt64 = 1
-	mutating func next() -> UInt64 {
-		state &+= 0x9E37_79B9_7F4A_7C15
-		var z = state
-		z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-		z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-		return z ^ (z >> 31)
-	}
-}
-
 /// Made-up sound: kicks on the beat over a bed of hiss, a held low note and quieter low notes between.
 private func sound(bpm: Double? = nil, kick: Double = 0.5, hiss: Double = 0.01, bass: Double = 0, between: Double = 0)
 	-> (samples: [Float], onsets: [Double])
 {
-	var random = Noise()
+	var random = Dice(state: 1)
 	let onsets = bpm.map { bpm in Array(stride(from: 1.0, to: 29.8, by: 60 / bpm)) } ?? []
 	var next = 0
 	let samples = (0..<Int(30 * rate)).map { i -> Float in
@@ -92,7 +81,7 @@ func quieterLowNotesBetweenTheBeatsAreNotBeats(bpm: Double) {
 /// A kick whose pitch falls, as drum machines make it, over a loud bass line that changes its note.
 @Test(arguments: [85.0, 120, 128])
 func theBeatsUnderALoudBassLineAreFound(bpm: Double) {
-	var random = Noise()
+	var random = Dice(state: 1)
 	let period = 60 / bpm
 	let onsets = Array(stride(from: 1.0, to: 29.8, by: period))
 	var next = 0

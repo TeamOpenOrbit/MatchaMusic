@@ -43,15 +43,10 @@ private let sizes: [(name: String, size: NSSize)] = [
 	try png.write(to: URL(fileURLWithPath: folder!).appendingPathComponent(name + ".png"))
 }
 
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
 @MainActor @Test(.enabled(if: folder != nil)) func stagePictures() async throws {
 	try FileManager.default.createDirectory(atPath: folder!, withIntermediateDirectories: true)
 	_ = NSApplication.shared
-	let defaults = try #require(UserDefaults(suiteName: "MatchaMusicTests.pictures"))
-	defaults.removePersistentDomain(forName: "MatchaMusicTests.pictures")
+	let defaults = scratchSuite("pictures")
 	for (sizeName, size) in sizes {
 		for (songName, track) in songs {
 			let player = FakePlayer(covers: covers)

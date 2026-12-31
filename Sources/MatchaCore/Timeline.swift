@@ -3,16 +3,21 @@ public let lyricLead = 0.05
 
 private let longBreak = 5.0  // seconds without singing
 let quietDelay = 1.2  // the stage goes quiet this long after the singing stops
-public let breakEnd = 1.2  // a break is over this long before the next word: the cover takes 1.4 s to step aside
 
-/// The last word that has started; nil before the first.
+/// The last word that has started; nil before the first. `words` are sorted by start.
 public func wordIndex(_ words: [Word], at time: Double) -> Int? {
-	words.lastIndex { $0.start <= time }
+	var low = 0
+	var high = words.count
+	while low < high {
+		let mid = (low + high) / 2
+		if words[mid].start <= time { low = mid + 1 } else { high = mid }
+	}
+	return low > 0 ? low - 1 : nil
 }
 
 /// Nobody sings for a while: before the first word, between words, after the last.
 /// `lead` is how long before the next word the quiet is over.
-public func quietAt(_ words: [Word], _ index: Int?, at time: Double, until lead: Double = breakEnd) -> Bool {
+public func quietAt(_ words: [Word], _ index: Int?, at time: Double, until lead: Double) -> Bool {
 	let next = index.map { $0 + 1 } ?? 0
 	let from = index.map { words[$0].end } ?? 0
 	let to = next < words.count ? words[next].start : .infinity
@@ -41,11 +46,6 @@ public func dustAt(_ time: Double, in span: ClosedRange<Double>) -> Double {
 	return x * x * (3 - 2 * x)
 }
 
-/// The first word that may be on stage: the words before a break are gone once it is over.
-public func floorAt(_ words: [Word], at time: Double) -> Int {
-	words.indices.last { followsBreak(words, $0) && time >= words[$0].start - breakEnd } ?? 0
-}
-
 func followsBreak(_ words: [Word], _ i: Int) -> Bool {
 	words[i].start - (i > 0 ? words[i - 1].end : 0) > longBreak
 }
@@ -54,18 +54,6 @@ func followsBreak(_ words: [Word], _ i: Int) -> Bool {
 public func heldAt(_ shown: Double?, _ time: Double) -> Double {
 	guard let shown, time < shown, shown - time <= 0.25 else { return time }
 	return shown
-}
-
-private let slow = 0.5  // words a second: this or less is the calmest light
-private let fastSinging = 4.5  // words a second: rap; a ballad is near 1, most songs 2 to 3
-
-/// 0 to 1: how dense the singing is from 3 s before `time` to 3 s after.
-public func paceAt(_ words: [Word], at time: Double) -> Double {
-	var count = 0
-	for word in words where word.start >= time - 3 && word.start < time + 3 {
-		count += word.text.unicodeScalars.split(separator: " ", omittingEmptySubsequences: false).count
-	}
-	return min(max((Double(count) / 6 - slow) / (fastSinging - slow), 0), 1)
 }
 
 private let sharp = Pattern(

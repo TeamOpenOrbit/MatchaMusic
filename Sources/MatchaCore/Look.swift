@@ -21,9 +21,6 @@ public struct RGB: Equatable, Sendable {
 /// and the song, and nothing is stored for it.
 public struct Look: Equatable, Sendable {
 	public static let key = "look"
-	// the light had these before the rest of the look, and keeps them
-	public static let lightKey = "edgeLight"
-	public static let rateKey = "edgeLightFrameRate"
 	public static let frameRates = [30, 60]
 
 	public static let thicknesses = 0.5...2.0
@@ -62,7 +59,7 @@ public struct Look: Equatable, Sendable {
 	public var boxColor: RGB?
 	public var boxOpacity, roundness: Double?
 	public var icons: Icons?
-	/// By `songKey`, and by output device: tenths of a second.
+	/// By `Track.key`, and by output device: tenths of a second.
 	public var songOffsets: [String: Int] = [:]
 	public var outputOffsets: [String: Int] = [:]
 
@@ -115,9 +112,6 @@ public struct Look: Equatable, Sendable {
 	}
 }
 
-/// What a song's own time offset is filed under; the title itself is not written down.
-public func songKey(title: String, artist: String) -> String { String(textSeed(title + "\n" + artist), radix: 16) }
-
 /// The displays to use: the chosen ones that are connected, or the automatic ones when none is.
 public func chosenScreens(_ choice: [String]?, of connected: [String], automatic: [String]) -> [String] {
 	let found = connected.filter { choice?.contains($0) == true }
@@ -130,32 +124,17 @@ extension Look {
 	/// Anything broken, unknown or out of range is left automatic.
 	public init(defaults: UserDefaults) {
 		self.init(stored: defaults.dictionary(forKey: Self.key) ?? [:])
-		// by hand, because a launch argument arrives as text
-		light = switch defaults.object(forKey: Self.lightKey) {
-		case let number as NSNumber: number.boolValue
-		case let text as String where ["YES", "NO", "true", "false", "1", "0"].contains(text): defaults.bool(forKey: Self.lightKey)
-		default: nil
-		}
-		let rate = defaults.integer(forKey: Self.rateKey)
-		frameRate = Self.frameRates.contains(rate) ? rate : nil
-		normalize()
 	}
 
-	/// Writes only what differs from `old`, so that a launch argument is never made permanent.
-	public func save(to defaults: UserDefaults, from old: Look) {
-		if light != old.light { defaults.set(light, forKey: Self.lightKey) }
-		if frameRate != old.frameRate { defaults.set(frameRate, forKey: Self.rateKey) }
-		var (rest, before) = (self, old)
-		(rest.light, rest.frameRate, before.light, before.frameRate) = (nil, nil, nil, nil)
-		guard rest != before else { return }
-		let stored = rest.stored
+	/// A run started with a `-look` argument keeps nothing, so that the argument is never made permanent.
+	public func save(to defaults: UserDefaults) {
+		guard defaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.key] == nil else { return }
 		if stored.isEmpty { defaults.removeObject(forKey: Self.key) } else { defaults.set(stored, forKey: Self.key) }
 	}
 
-	/// Everything but the two the light stores itself.
 	var stored: [String: Any] {
 		let all: [String: Any?] = [
-			"motion": motion?.rawValue, "thickness": thickness, "glow": glow, "brightness": brightness,
+			"light": light, "frameRate": frameRate, "motion": motion?.rawValue, "thickness": thickness, "glow": glow, "brightness": brightness,
 			"lightColors": lightColors?.rawValue, "color1": color1?.value, "color2": color2?.value, "notch": notch,
 			"style": style, "face": face?.rawValue, "size": size, "now": now?.value, "nowOpacity": nowOpacity,
 			"past": past?.value, "pastOpacity": pastOpacity, "box": box, "shape": shape?.rawValue,
@@ -192,6 +171,8 @@ extension Look {
 		}
 		func screens(_ key: String) -> [String]? { stored[key] as? [String] }
 
+		light = flag("light")
+		frameRate = real(stored["frameRate"]).flatMap { Int(exactly: $0) }.flatMap { Self.frameRates.contains($0) ? $0 : nil }
 		motion = choice("motion")
 		thickness = number("thickness", Self.thicknesses)
 		glow = number("glow", Self.glows)

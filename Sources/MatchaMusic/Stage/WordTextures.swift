@@ -71,9 +71,6 @@ private struct Lettering {
 }
 
 /// The width of a word drawn so that an h is 1 tall.
-@Sendable func wordWidth(_ text: String) -> Float { Lettering(.system).width(text) }
-
-/// The same for another face.
 func wordWidth(in face: Look.Face) -> @Sendable (String) -> Float {
 	{ Lettering(face).width($0) }
 }
@@ -124,7 +121,6 @@ struct WordRaster: Sendable {
 		let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
 		let colored = runs.map { run in
 			let attributes = CTRunGetAttributes(run) as NSDictionary
-			// swift-format-ignore: NeverForceUnwrap
 			let font = attributes[kCTFontAttributeName as String] as! CTFont
 			return CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
 		}

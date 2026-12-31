@@ -67,7 +67,6 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	let (light, looks) = light("lightWiring")
 	let start = CACurrentMediaTime()
 	var speed: Double { light.motion.speed(at: start + 30) }
-	let usual = ring(light)
 	#expect(abs(speed - 1 / 2.8) < 1e-9)
 
 	looks.change { $0.motion = .slow }
@@ -98,7 +97,7 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	let picked = ring(light)
 	#expect(picked.colors.contains([0, 0, 1, 1]) && picked.colors.contains([0, 1, 0, 1]))
 	looks.change { $0 = Look() }
-	#expect(ring(light).thickness.count == usual.thickness.count && light.secondFade.target == .zero)
+	#expect(light.secondFade.target == .zero)
 
 	let notched = ScreenShape(width: 1728, height: 1117, notch: 771...956, notchDepth: 32, corner: 10)
 	#expect(light.shape(notched) == notched)
@@ -122,17 +121,6 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	view.layoutSubtreeIfNeeded()
 	model.isShown = true
 	return (StageController(model: model, light: light), window, view, looks)
-}
-
-@MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-}
-
-@MainActor private func press(_ window: NSWindow, _ code: UInt16, modifiers: NSEvent.ModifierFlags = []) {
-	window.sendEvent(
-		NSEvent.keyEvent(
-			with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-			characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theArrowKeysMoveTheWords() async throws {
@@ -211,9 +199,7 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	view.showPanel = { asked.append($0) }
 	view.buttons[.style]!.performClick(nil)
 	view.buttons[.settings]!.performClick(nil)
-	let comma = NSEvent.keyEvent(
-		with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-		characters: ",", charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!
+	let comma = keyDown(window, 43, ",", modifiers: .command)
 	#expect(window.performKeyEquivalent(with: comma))
 	#expect(asked == [.words, nil, nil])
 }

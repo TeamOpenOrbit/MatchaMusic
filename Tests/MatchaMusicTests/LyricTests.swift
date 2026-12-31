@@ -7,7 +7,8 @@ import Testing
 
 private let berry: [SIMD3<Float>] = [[0.88, 0.09, 0.42], [0.88, 0.3, 0.1], [0.7, 0.1, 0.8]]
 
-/// The rectangle the stage gives the lyrics, to the right of the cover.
+/// A rectangle of the tests' own, in heights of a picture of `aspect`: right of where the stage puts the
+/// cover, lower and shorter than what it gives the lyrics.
 func lyricArea(_ aspect: CGFloat) -> CGRect { CGRect(x: 0.39 * aspect, y: 0.24, width: 0.52 * aspect, height: 0.69) }
 
 /// A frame read back: BGRA, premultiplied, the first row on top.
@@ -92,7 +93,7 @@ private func ink(_ picture: Picture, in columns: Range<Int>? = nil) -> CGRect? {
 	let picture = try render(shown, [word], at: 0.2, into: texture)
 	let found = try #require(ink(picture))
 	let pixels = CGFloat(height) * 1080
-	let wide = CGFloat(wordWidth("hill")) * pixels
+	let wide = CGFloat(wordWidth(in: .system)("hill")) * pixels
 	#expect(abs(found.midX - 540) < 0.04 * pixels)
 	#expect(abs(found.width - wide) < 0.2 * pixels, "as wide as measured")
 	#expect(abs(found.minY - (540 - pixels / 2)) < 0.06 * pixels, "the ascender top")
@@ -231,7 +232,7 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 		let shown = LyricScene(
 			LyricSong(words: list, genre: "pop", seed: 5), colors: berry, kind: kind, area: area, size: size,
 			reduceMotion: false, renderer: try #require(LyricRenderer()))
-		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth))
+		let bare = kind.style(list, on: Stage(area: area, seed: 5, width: wordWidth(in: .system)))
 		for word in list {
 			for (now, then) in zip(shown.layout(at: word.start + 0.5), bare.layout(at: word.start + 0.5)) {
 				#expect(now.height >= 0.97 * then.height, "\(now.text): \(now.height) from \(then.height)")
@@ -265,7 +266,6 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 		look(seek)
 	}
 	#expect(most > 1_000_000 && most < 40_000_000, "\(kind) held \(most) bytes")
-	print("textures \(kind): at most \(Double(most) / 1e6) MB")
 }
 
 /// Mipmaps made on the graphics processor cost 80 MB for as long as words keep coming.
@@ -358,13 +358,13 @@ func noBoxLeavesTheRoomTheWordsHave(_ kind: LyricStyleKind, _ shape: BoxShape) t
 	#expect(!shown.isAwake && shown.sleepsFor == nil, "nothing left to show")
 }
 
-@MainActor @Test func framesFlowAgainBeforeTheWordAfterALongRest() async throws {
+@MainActor @Test func framesFlowAgainBeforeTheWordAfterALongRest() async {
 	let shown = view([0.0, 2].map { Word(text: "sun", start: $0, end: $0 + 0.1) }, kind: .stack) { $0 }
 	shown.follow(playing: true)
 	await frame(shown, at: 0.6)
 	#expect(!shown.isAwake)
 	#expect(shown.tick(at: 0.7) == nil, "nothing changed")
-	try await Task.sleep(for: .seconds(shown.sleepsFor! + 0.1))
+	await wait { shown.isAwake }
 	#expect(shown.isAwake)
 	#expect(shown.tick(at: 1.75) != nil, "the display is kept busy")
 	#expect(shown.isAwake)
@@ -439,6 +439,5 @@ private final class SeenWindow: NSWindow {
 		let errors = seen.map { id, clock in clock - (list[id].start - lyricLead) }.sorted()
 		#expect(errors.count == 60)
 		#expect(errors[30] <= 0.020)
-		print("word change \(kind): median \(errors[30] * 1000) ms, worst \(errors.last! * 1000) ms")
 	}
 }

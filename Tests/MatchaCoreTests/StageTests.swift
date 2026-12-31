@@ -4,12 +4,6 @@ import Testing
 
 @testable import MatchaCore
 
-private func track(_ id: String) -> Track {
-	Track(id: id, title: id, artist: "a", album: "b", genre: "g", duration: 100)
-}
-
-private func playing(_ id: String) -> Playback { .playing(track(id), position: 0, readAt: .now) }
-
 private func screen(_ state: StageState) -> StageScreen { state.screen(art: false) }
 
 @Test func playingOpensTheStageByItself() {
@@ -76,8 +70,6 @@ private func screen(_ state: StageState) -> StageScreen { state.screen(art: fals
 	state.enter()
 	#expect(screen(state) == .start, "there is nothing to open the stage for")
 }
-
-private func word(_ start: Double, _ end: Double) -> Word { Word(text: "la", start: start, end: end) }
 
 @Test func theCoverStandsAloneWithoutWordsAndInLongBreaks() {
 	#expect(artAt([], at: 3).art && artAt([], at: 3).next == nil)
@@ -178,9 +170,9 @@ private func pieces(_ layout: StageLayout, _ screen: StageScreen) -> [String: CG
 
 // MARK: - the display and the other displays
 
-/// A song on the stage, a paused one, the start screen, and the clock with and without music.
+/// A song on the stage, a paused one, the start screen, and the clock with music, paused music and none.
 private enum Scene: CaseIterable {
-	case playing, paused, start, clock, clockWithMusic
+	case playing, paused, start, clock, clockWithMusic, clockPaused
 
 	var state: StageState {
 		var state = StageState()
@@ -198,6 +190,10 @@ private enum Scene: CaseIterable {
 		case .clockWithMusic:
 			state.update(.playing(track("A"), position: 0, readAt: .now))
 			state.toggleClock()
+		case .clockPaused:
+			state.update(.playing(track("A"), position: 0, readAt: .now))
+			state.toggleClock()
+			state.update(.paused(track("A"), at: 1))
 		}
 		return state
 	}
@@ -216,7 +212,7 @@ private let gone: [WindowState] = [
 	// a song on the stage, however much of the window is covered; the clock only while some of it can be seen
 	for (scene, seen, hidden) in [
 		(Scene.playing, true, true), (.paused, false, false), (.start, false, false), (.clock, true, false),
-		(.clockWithMusic, true, false),
+		(.clockWithMusic, true, false), (.clockPaused, true, false),
 	] {
 		#expect(holds(scene, up) == seen, "\(scene)")
 		#expect(holds(scene, covered) == hidden, "\(scene) covered or on another Space")
