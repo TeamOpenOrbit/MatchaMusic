@@ -403,3 +403,19 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	panel.content.refresh()
 	#expect(says("‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요"))
 }
+
+@MainActor @Test func everythingGoingBackStopsTheListeningToo() {
+	let defaults = scratchSuite("resetListening")
+	let light = EdgeLight(player: FakePlayer(), defaults: defaults)
+	var listens = false
+	light.ear = Ear { listens = $0 }
+	light.update(.playing(berry, position: 0, readAt: .now))
+	light.startListening()
+	#expect(listens)
+	let (panel, _, _) = lookPanel("resetListeningLook", light: light)
+	#expect(panel.content.reset.isEnabled, "listening is something to undo")
+	panel.content.reset.performClick(nil)
+	#expect(!light.mayListen && !listens)
+	#expect(!EdgeLight(player: FakePlayer(), defaults: defaults).mayListen, "and stays off after a relaunch")
+	#expect(!panel.content.reset.isEnabled)
+}
