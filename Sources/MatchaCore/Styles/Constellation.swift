@@ -328,7 +328,7 @@ public struct Constellation: LyricStyle {
 				// a short stub between two words would read as a dash in one of them
 				if (gone.lowerBound - open) * length > 8 * line {
 					let (a, b) = (from + (to - from) * open, from + (to - from) * gone.lowerBound)
-					add(.link, j, a, line, opacity * (0.62 + 0.3 * new), current: new, end: b)
+					add(.link, j, a, line, opacity * (0.5 + 0.35 * new), current: new, end: b)
 				}
 				open = max(open, gone.upperBound)
 			}

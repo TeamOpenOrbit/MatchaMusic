@@ -191,11 +191,11 @@ struct LyricRenderer: Sendable {
 		static float shape(constant Quad &q, float2 uv) {
 			float2 p = (uv - 0.5) * q.size;
 			if (q.kind == 4) {
-				// a line with round ends, a little fainter where it sets out
+				// a line with round ends
 				float half_ = q.line / 2, pad = half_ + 1;
 				float2 at = uv * q.size;
 				float d = length(float2(at.x - clamp(at.x, pad, q.size.x - pad), p.y)) - half_;
-				return saturate(0.5 - d) * mix(0.55, 1.0, uv.x);
+				return saturate(0.5 - d);
 			}
 			if (q.kind == 3) return saturate(0.5 - (abs(length(p) - q.radius) - q.line / 2));
 			// four points with hollow sides: a diamond less a circle off each corner, and a round heart
