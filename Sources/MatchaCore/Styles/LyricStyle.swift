@@ -1,18 +1,22 @@
 import CoreGraphics
 import Foundation
 
-/// One word or icon on the stage. Lengths are in screen heights, the origin is the top left.
+/// One thing on the stage. Lengths are in screen heights, the origin is the top left.
+/// The list is drawn in its order.
 public struct Placed: Equatable, Sendable {
-	public enum Role: Equatable, Sendable { case word, icon }
+	/// `glow` is the light around a word, `star` a four-pointed one, `ring` a circle around it,
+	/// `link` a line between two places.
+	public enum Role: Equatable, Sendable { case word, icon, glow, star, ring, link }
 
-	/// Index of the word; its icon shares it.
+	/// Index of the word; whatever else comes with it shares it.
 	public var id: Int
-	/// The word, or the SF Symbols name of the icon.
+	/// The word, or the SF Symbols name of the icon; empty for what is only a shape.
 	public var text: String
 	public var role: Role
-	/// Middle of the rectangle from the ascender top to the baseline; of the square for an icon.
+	/// Middle of the rectangle from the ascender top to the baseline; of the square for an icon,
+	/// a star or a ring; one end of a link.
 	public var center: SIMD2<Float>
-	/// Ascender height; the side of the square for an icon.
+	/// Ascender height; the side of the square for an icon, a star or a ring; how thick a link is.
 	public var height: Float
 	public var opacity: Float
 	public var blur: Float = 0
@@ -22,6 +26,8 @@ public struct Placed: Equatable, Sendable {
 	public var current: Float
 	/// 0 is flat, 1 the full lens.
 	public var bend: Float
+	/// The other end of a link.
+	public var end = SIMD2<Float>.zero
 }
 
 public struct Stage: Sendable {
@@ -46,22 +52,35 @@ public struct Stage: Sendable {
 public protocol LyricStyle: Sendable {
 	/// The same time always gives the same answer, whatever was asked before.
 	func layout(at time: Double) -> [Placed]
+	/// The longest that anything moves ahead of the word it belongs to.
+	var lead: Double { get }
 }
 
-// MARK: - what both stacks share
+extension LyricStyle {
+	public var lead: Double { 0 }
+}
+
+// MARK: - what the styles share
 
 /// Centre x, centre y and ascender height of a word: the three things that move.
 typealias Spot = SIMD3<Float>
 
-private let quietFade = 0.3
+let quietFade = 0.3
 private let boxFade = 0.08
 private let colorFade = 0.12
-private let stillFade = 0.15
+let stillFade = 0.15
 // shortcut: past this many words landing at once the oldest snap; raise it if real lyrics ever do that
 private let mostMoving = 8
 
+/// How long each word is sung, in medians of the song's words; 1 when there is nothing to compare.
+func sungRatios(_ words: [Word]) -> [Double] {
+	let lengths = words.map { max($0.end - $0.start, 0) }
+	let median = lengths.sorted().dropFirst(words.count / 2).first ?? 0
+	return lengths.map { median > 0 ? $0 / median : 1 }
+}
+
 /// 0 to 1 as `time` goes from 0 to `duration`.
-private func ramp(_ time: Double, _ duration: Double) -> Float {
+func ramp(_ time: Double, _ duration: Double) -> Float {
 	Float(min(max(time / duration, 0), 1))
 }
 
@@ -108,7 +127,8 @@ struct Song: Sendable {
 		icons[i] == nil ? middle : middle - sides[i] * (gap + 1) * height / 2
 	}
 
-	private func started(by time: Double) -> Int {
+	/// The last word that has started; -1 before the first.
+	func started(by time: Double) -> Int {
 		var low = 0
 		var high = words.count
 		while low < high {

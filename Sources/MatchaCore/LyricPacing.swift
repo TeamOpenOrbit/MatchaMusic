@@ -18,7 +18,7 @@ public func nextMove(_ words: [Word], after time: Double) -> Double? {
 /// How long the picture at `time` stays exactly as it is: 0 while anything moves, infinity after
 /// the song's last word has gone. Songs play at one second a second.
 public func stillness(_ style: any LyricStyle, _ words: [Word], at time: Double) -> Double {
-	let next = nextMove(words, after: time)
+	let next = nextMove(words, after: time + style.lead).map { $0 - style.lead }
 	// styles only ever move towards a resting place, so equal ends mean nothing happens in between
 	let later = style.layout(at: next.map { $0 - 1e-4 } ?? time + 10)
 	return style.layout(at: time) == later ? (next ?? .infinity) - time : 0

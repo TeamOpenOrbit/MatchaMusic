@@ -52,7 +52,8 @@ struct WordRaster: Sendable {
 
 	let device: MTLDevice
 	let queue: MTLCommandQueue
-	let shape: BoxShape
+	/// nil for words that never stand on a box.
+	let shape: BoxShape?
 	let roundness: CGFloat
 
 	/// `height` is the word height in pixels at its largest.
@@ -98,6 +99,7 @@ struct WordRaster: Sendable {
 		if colored.contains(true) {
 			sprites.emoji = sprite(frame, advance: advance, scale: scale, color: true) { draw($0, emoji: true) }
 		}
+		guard let shape else { return }
 		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize)
 		sprites.box = sprite(
 			box, advance: advance, scale: fit(box.size, scale: scale.value, pad: 2, pixels: Self.pixels), color: false

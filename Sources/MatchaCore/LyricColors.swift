@@ -74,3 +74,12 @@ public func lyricColors(_ album: [SIMD3<Float>], bent: Bool) -> LyricColors {
 		box: bent && chroma < greyChroma ? nil : box, onBox: onBox ?? dark, current: cream, past: past,
 		icon: readable(box, iconContrast))
 }
+
+/// For words that stand among stars: the sung one nearly white, everything sung before it in the
+/// album's first colour, dimmed, and the light around the sung one in its second.
+public func skyColors(_ album: [SIMD3<Float>]) -> LyricColors {
+	let first = album.first ?? white * 0.6
+	let accent = readable(album.count > 1 ? album[1] : first, iconContrast)
+	let current = white + (accent - white) * 0.1
+	return LyricColors(box: nil, onBox: current, current: current, past: toned(first, to: 0.22), icon: accent)
+}
