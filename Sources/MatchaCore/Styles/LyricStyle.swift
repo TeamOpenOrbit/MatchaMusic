@@ -1,0 +1,169 @@
+import CoreGraphics
+import Foundation
+
+/// One word or icon on the stage. Lengths are in screen heights, the origin is the top left.
+public struct Placed: Equatable, Sendable {
+	public enum Role: Equatable, Sendable { case word, icon }
+
+	/// Index of the word; its icon shares it.
+	public var id: Int
+	/// The word, or the SF Symbols name of the icon.
+	public var text: String
+	public var role: Role
+	/// Middle of the rectangle from the ascender top to the baseline; of the square for an icon.
+	public var center: SIMD2<Float>
+	/// Ascender height; the side of the square for an icon.
+	public var height: Float
+	public var opacity: Float
+	public var blur: Float = 0
+	/// 0 to 1: how much of the current-word box is still there.
+	public var box: Float
+	/// 0 to 1: the letters between the past colour and the current one.
+	public var current: Float
+	/// 0 is flat, 1 the full lens.
+	public var bend: Float
+}
+
+public struct Stage: Sendable {
+	/// The rectangle the lyrics may use, in screen heights.
+	public let area: CGRect
+	/// From the song: the same song always gets the same offsets and icon sides.
+	public let seed: UInt64
+	/// The width of a word drawn so that an h is 1 tall.
+	public let width: @Sendable (String) -> Float
+
+	public init(area: CGRect, seed: UInt64, width: @escaping @Sendable (String) -> Float) {
+		self.area = area
+		self.seed = seed
+		self.width = width
+	}
+}
+
+/// Where every word of one song is at any moment. Pass the song time plus `lyricLead`.
+public protocol LyricStyle: Sendable {
+	/// The same time always gives the same answer, whatever was asked before.
+	func layout(at time: Double) -> [Placed]
+}
+
+// MARK: - what both stacks share
+
+/// Centre x, centre y and ascender height of a word: the three things that move.
+typealias Spot = SIMD3<Float>
+
+private let quietFade = 0.3
+private let boxFade = 0.08
+private let colorFade = 0.12
+// shortcut: past this many words landing at once the oldest snap; raise it if real lyrics ever do that
+private let mostMoving = 8
+
+/// 0 to 1 as `time` goes from 0 to `duration`.
+private func ramp(_ time: Double, _ duration: Double) -> Float {
+	Float(min(max(time / duration, 0), 1))
+}
+
+/// A number from 0 to 1 that depends only on its arguments; `Hasher` changes with every launch.
+func roll(_ seed: UInt64, _ index: Int, _ salt: UInt64) -> Float {
+	var x = seed &+ UInt64(truncatingIfNeeded: index) &* 0x9E37_79B9_7F4A_7C15 &+ salt &* 0xD1B5_4A32_D192_ED03
+	x = (x ^ (x >> 30)) &* 0xBF58_476D_1CE4_E5B9
+	x = (x ^ (x >> 27)) &* 0x94D0_49BB_1331_11EB
+	return Float((x ^ (x >> 31)) >> 40) / Float(1 << 24)
+}
+
+/// What is known about a song before it plays, so that a frame only looks at the words on stage.
+struct Song: Sendable {
+	let words: [Word]
+	/// The first word after the last break before each word: nothing older is on stage with it.
+	let floors: [Int]
+	/// Width of each word and, beside it, its icon, at ascender height 1.
+	let widths: [Float]
+	let icons: [String?]
+	/// -1 when the icon stands left of its word, 1 when right.
+	let sides: [Float]
+	let gap: Float
+
+	init(_ words: [Word], on stage: Stage, gap: Float) {
+		self.words = words
+		self.gap = gap
+		var floor = 0
+		floors = words.indices.map { i in
+			if followsBreak(words, i) { floor = i }
+			return floor
+		}
+		widths = words.map { .maximum(0.1, stage.width($0.text)) }
+		icons = words.map { iconFor($0.text) }
+		sides = words.indices.map { roll(stage.seed, $0, 1) < 0.5 ? -1 : 1 }
+	}
+
+	/// Word and icon together, at ascender height 1.
+	func groupWidth(_ i: Int) -> Float { widths[i] + (icons[i] == nil ? 0 : gap + 1) }
+
+	/// The x of the word when word and icon are centred together on `middle`.
+	func wordX(_ i: Int, middle: Float, height: Float) -> Float {
+		icons[i] == nil ? middle : middle - sides[i] * (gap + 1) * height / 2
+	}
+
+	private func started(by time: Double) -> Int {
+		var low = 0
+		var high = words.count
+		while low < high {
+			let mid = (low + high) / 2
+			if words[mid].start <= time { low = mid + 1 } else { high = mid }
+		}
+		return low - 1
+	}
+
+	/// `settled(k)` is where the words rest once word k has landed, oldest first, k last; at most `rows`.
+	/// The position is the settled one plus, for every word still landing, its step times its ease,
+	/// so overlapping words stay continuous and nothing has to be remembered between frames.
+	func layout(
+		at time: Double, rows: Int, duration: Double, fade: Double, bend: Float, ease: (Double) -> Float,
+		settled: (Int) -> [Spot], entry: (_ landing: Spot, _ rise: Float) -> Spot
+	) -> [Placed] {
+		let k = started(by: time)
+		if k < 0 { return [] }
+		var shown: Float = 1
+		if k + 1 == words.count || floors[k + 1] == k + 1 {
+			shown -= ramp(time - max(words[k].start, words[k].end) - quietDelay, quietFade)
+		}
+		if shown <= 0 { return [] }
+		let floor = floors[k]
+		var rest = k
+		while rest > floor, k - rest < mostMoving, time - words[rest].start < duration { rest -= 1 }
+		let steps = (rest...k).map(settled)
+		let eases = (rest...k).map { ease(time - words[$0].start) }
+		/// Where word j rests in the arrangement after word i, one of those words it is part of.
+		func spot(_ j: Int, after i: Int) -> Spot {
+			let step = steps[i - rest]
+			return step[step.count - 1 - (i - j)]
+		}
+		/// The same for any i: before word j it waits at its entry, after leaving it stays where it was.
+		func key(_ j: Int, _ i: Int) -> Spot {
+			if i >= j { return spot(j, after: min(i, j + rows - 1)) }
+			return entry(spot(j, after: j), spot(j - 1, after: j - 1).y - spot(j - 1, after: j).y)
+		}
+
+		var placed: [Placed] = []
+		for j in max(floor, rest - rows + 1)...k {
+			var opacity = shown * ramp(time - words[j].start, fade)
+			if j + rows <= k { opacity *= 1 - ramp(time - words[j + rows].start, fade) }
+			if opacity <= 0 { continue }
+			var at = key(j, rest)
+			for i in stride(from: rest + 1, through: k, by: 1) {
+				at += (key(j, i) - key(j, i - 1)) * eases[i - rest]
+			}
+			let since = j < k ? time - words[j + 1].start : 0
+			placed.append(
+				Placed(
+					id: j, text: words[j].text, role: .word, center: [at.x, at.y], height: at.z, opacity: opacity,
+					box: 1 - ramp(since, boxFade), current: 1 - ramp(since, colorFade), bend: bend))
+			if let icon = icons[j] {
+				let x = at.x + sides[j] * (widths[j] + 2 * gap + 1) * at.z / 2
+				placed.append(
+					Placed(
+						id: j, text: icon, role: .icon, center: [x, at.y], height: at.z, opacity: opacity,
+						box: 0, current: 0, bend: bend))
+			}
+		}
+		return placed
+	}
+}
