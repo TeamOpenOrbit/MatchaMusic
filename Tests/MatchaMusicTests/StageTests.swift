@@ -1,5 +1,7 @@
 import AppKit
 import MatchaCore
+import Metal
+import QuartzCore
 import Synchronization
 import Testing
 
@@ -404,6 +406,95 @@ private final class Quiet: Player {
 	window.makeFirstResponder(view.buttons[.next])
 	show(view, .closed)
 	#expect(focused == nil, "a button that went away lets the keyboard go")
+}
+
+// MARK: - the cover
+
+/// What Core Animation shows of a view that is on no display, drawn into a picture of its own.
+@MainActor private final class Camera {
+	private let texture: MTLTexture
+	private let renderer: CARenderer
+	private let commands: MTLCommandQueue
+
+	init?(_ view: NSView) {
+		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+			pixelFormat: .bgra8Unorm, width: Int(view.bounds.width), height: Int(view.bounds.height), mipmapped: false)
+		descriptor.usage = [.renderTarget, .shaderRead]
+		descriptor.storageMode = .shared
+		guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue(),
+			let texture = device.makeTexture(descriptor: descriptor), let layer = view.layer
+		else { return nil }
+		(self.texture, self.commands) = (texture, commands)
+		renderer = CARenderer(mtlTexture: texture, options: [kCARendererMetalCommandQueue: commands])
+		renderer.layer = layer
+		renderer.bounds = view.bounds
+	}
+
+	/// Red, green and blue at a point from the top left, now.
+	func color(_ at: CGPoint) -> SIMD3<Int> {
+		CATransaction.flush()
+		renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+		renderer.addUpdate(renderer.bounds)
+		renderer.render()
+		renderer.endFrame()
+		// after what the renderer has committed
+		let done = commands.makeCommandBuffer()!
+		done.commit()
+		done.waitUntilCompleted()
+		var pixel = [UInt8](repeating: 0, count: 4)
+		texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(Int(at.x), Int(at.y), 1, 1), mipmapLevel: 0)
+		return [Int(pixel[2]), Int(pixel[1]), Int(pixel[0])]
+	}
+
+	/// Frames for so long, as a display would ask for them.
+	func run(_ seconds: Double) async {
+		let end = CACurrentMediaTime() + seconds
+		while CACurrentMediaTime() < end {
+			_ = color(.zero)
+			try? await Task.sleep(for: .milliseconds(30))
+		}
+	}
+}
+
+private func plain(_ color: SIMD3<Float>) async -> Cover? {
+	await Cover.make(id: "\(color)", title: "", data: DemoPlayer.cover(of: .init("0", "t", background: color, shape: color)))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theCoverStillChangesWhileItsDriftIsHeld() async throws {
+	_ = NSApplication.shared
+	let art = ArtworkView()
+	art.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
+	let camera = try #require(Camera(art))
+	let card = StageLayout(.art, size: art.bounds.size)
+	let panel = StageLayout(.lyrics, size: art.bounds.size)
+	let red = try #require(await plain([1, 0, 0]))
+	let blue = try #require(await plain([0, 0, 1]))
+	art.show(red, layout: card, screen: .art, over: 0)
+	art.drift(true, allowed: true)
+	await camera.run(0.6)
+	art.drift(false, allowed: true)
+	await camera.run(0.1)
+	let held = art.drifted.scale
+	await camera.run(0.3)
+	#expect(held > 1 && art.drifted.scale == held, "a pause holds the drift where it is: \(held)")
+
+	art.show(blue, layout: card, screen: .art, over: 0)
+	art.drift(false, allowed: true)
+	await camera.run(0.8)
+	let middle = camera.color(CGPoint(x: card.cover.midX, y: card.cover.midY))
+	#expect(middle.z > 200 && middle.x < 60, "the next song's cover, not the one before: \(middle)")
+
+	art.show(blue, layout: panel, screen: .lyrics, over: 0)
+	art.drift(false, allowed: true)
+	await camera.run(0.8)
+	for point in [CGPoint(x: panel.cover.midX, y: panel.cover.minY + 12), CGPoint(x: panel.cover.midX, y: panel.cover.maxY - 12)] {
+		let seen = camera.color(point)
+		#expect(seen.z > 200, "the picture fills its new place at \(point): \(seen)")
+	}
+
+	art.drift(true, allowed: true)
+	await camera.run(0.3)
+	#expect(art.drifted.scale > held, "and goes on from where it was held")
 }
 
 // MARK: - the demo
