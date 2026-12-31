@@ -124,9 +124,8 @@ class StageWindow: NSWindow {
 	}
 
 	/// The settings, beside the stage, which opens for them: what they change is seen on it.
-	/// `activating` is off for a look at the app that must not take the keyboard.
-	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
-		if activating { open() } else { show(asked: false) }
+	func showLook(_ section: LookSection? = nil) {
+		open()
 		guard let window else { return }
 		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates, light: light)
 		self.panel = panel
@@ -135,7 +134,7 @@ class StageWindow: NSWindow {
 			place(panel, beside: window)
 			window.addChildWindow(panel, ordered: .above)
 		}
-		if activating { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+		panel.makeKeyAndOrderFront(nil)
 	}
 
 	/// False when it was not open.

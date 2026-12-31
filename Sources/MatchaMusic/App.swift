@@ -36,8 +36,6 @@ struct MatchaMusicApp: App {
 			welcome.start()
 			AppDelegate.reopen = { welcome.reopen() }
 			updates?.start { light.looks.look.checksUpdates ?? true }
-			// for looking at the panel without clicking; it takes no keyboard
-			if isDemo, CommandLine.arguments.contains("--panel") { stage.showLook(activating: false) }
 		}
 	}
 
