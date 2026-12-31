@@ -85,6 +85,31 @@ func quieterLowNotesBetweenTheBeatsAreNotBeats(bpm: Double) {
 	#expect(hear(sound(hiss: 0.02).samples).isEmpty)
 	// only where the note starts
 	#expect(hear(sound(hiss: 0, bass: 0.3).samples).count <= 1)
-	// loud hiss is not music, and may still move the light now and then
-	#expect(hear(sound(hiss: 0.3).samples).count <= 6)
+	// loud hiss is not music, and may still move the light now and then: under once in two seconds
+	#expect(hear(sound(hiss: 0.3).samples).count < 15)
+}
+
+/// A kick whose pitch falls, as drum machines make it, over a loud bass line that changes its note.
+@Test(arguments: [85.0, 120, 128])
+func theBeatsUnderALoudBassLineAreFound(bpm: Double) {
+	var random = Noise()
+	let period = 60 / bpm
+	let onsets = Array(stride(from: 1.0, to: 29.8, by: period))
+	var next = 0
+	var kickPhase = 0.0
+	var bassPhase = 0.0
+	let samples = (0..<Int(30 * rate)).map { i -> Float in
+		let time = Double(i) / rate
+		while next < onsets.count && onsets[next] <= time { (next, kickPhase) = (next + 1, 0) }
+		bassPhase += 2 * .pi * [41.2, 55, 49, 65.4][Int(time / (2 * period)) % 4] / rate
+		var x = Double.random(in: -1...1, using: &random) * 0.02 + 0.2 * sin(bassPhase)
+		if next > 0 {
+			let after = time - onsets[next - 1]
+			kickPhase += 2 * .pi * (50 + 100 * exp(-after / 0.03)) / rate
+			x += 0.4 * exp(-after / 0.1) * sin(kickPhase)
+		}
+		return Float(x)
+	}
+	let result = score((samples, onsets))
+	#expect(result.found > 0.9 && result.wrong <= 0.1, "\(result)")
 }

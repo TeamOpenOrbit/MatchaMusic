@@ -1,8 +1,8 @@
 import Foundation
 
 /// Hears the kicks of a song: the moments its low notes rise sharply.
-// shortcut: loudness only, so a kick that a loud held bass cancels is missed; track the pitch of the
-// low notes too if real songs lose too many beats
+// shortcut: loudness only, so loud noise gives a push now and then and a held tone that beats against
+// the kick can hide it; look at the spectrum if real songs get too many beats wrong
 public struct Beat: Sendable {
 	// above this a kick has little of its weight, and voices and cymbals have theirs
 	static let cutoff = 150.0
@@ -21,6 +21,8 @@ public struct Beat: Sendable {
 	/// The energy of the latest steps, and the loudness they gave, oldest first.
 	private var energies = [0.0, 0, 0, 0]
 	private var levels = [0.0, 0, 0]
+	/// The changes in loudness of the last 2.5 s: their middle is how restless the sound is between kicks.
+	private var changes = [Double](repeating: 0, count: 250)
 	/// The loudness of late, and the strongest rise of late.
 	private var usual = 0.0, strongest = 0.0
 	private var last = -Double.infinity
@@ -70,10 +72,14 @@ public struct Beat: Sendable {
 		// follows the loudness over about a second
 		let loud = usual
 		usual += (level - usual) * 0.01
+		let restless = changes.sorted()[changes.count / 2]
+		changes.removeFirst()
+		changes.append(abs(rise))
 		let time = Double(steps * step) / rate
-		guard rise > Self.floor, level > before * 1.3, rise > strongest * 0.3, rise > loud * 0.7, time - last >= Self.gap else {
-			return nil
-		}
+		// a kick stands out from the sound's own restlessness, from the kicks before and from the level
+		guard rise > Self.floor, rise > restless * 4, rise > strongest * 0.4, rise > loud * 0.2, level > before * 1.15,
+			time - last >= Self.gap
+		else { return nil }
 		last = time
 		return time
 	}
