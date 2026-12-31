@@ -52,10 +52,17 @@ public func hasDarkEdge(_ rgba: [UInt8], size: Int) -> Bool {
 }
 
 /// The colour of a song without a cover: the same title always gives the same one.
-public func titleColor(_ title: String) -> SIMD3<Float> {
-	// FNV-1a: `hashValue` changes with every launch
-	let hash = title.utf8.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
-	return rgb(Double(hash % 360), 0.75, 0.6)
+public func titleColor(_ title: String) -> SIMD3<Float> { titleColors(title)[0] }
+
+/// Three colours for a song without a cover; the first two make its gradient.
+public func titleColors(_ title: String) -> [SIMD3<Float>] {
+	let hue = Double(textSeed(title) % 360)
+	return [rgb(hue, 0.75, 0.6), rgb(hue + 50, 0.7, 0.32), rgb((hue + 325).truncatingRemainder(dividingBy: 360), 0.75, 0.68)]
+}
+
+/// The same number for the same text at every launch, which `hashValue` is not (FNV-1a).
+public func textSeed(_ text: String) -> UInt64 {
+	text.utf8.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
 }
 
 private func toHSL(_ r: Double, _ g: Double, _ b: Double) -> (h: Double, s: Double, l: Double) {
