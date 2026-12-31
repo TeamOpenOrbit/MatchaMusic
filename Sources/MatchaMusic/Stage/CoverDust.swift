@@ -19,26 +19,11 @@ struct DustRenderer: Sendable {
 	static let shared = DustRenderer()
 
 	init?() {
-		guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
-		self.device = device
-		self.queue = queue
-		do {
-			let library = try device.makeLibrary(source: Self.shader, options: nil)
-			let descriptor = MTLRenderPipelineDescriptor()
-			descriptor.vertexFunction = library.makeFunction(name: "scatter")
-			descriptor.fragmentFunction = library.makeFunction(name: "grain")
-			let color = descriptor.colorAttachments[0]!
-			color.pixelFormat = Self.format
-			color.isBlendingEnabled = true
-			color.sourceRGBBlendFactor = .one
-			color.sourceAlphaBlendFactor = .one
-			color.destinationRGBBlendFactor = .oneMinusSourceAlpha
-			color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-			pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-		} catch {
-			NSLog("Dust shader failed: %@", String(describing: error))
-			return nil
-		}
+		guard
+			let pass = metalPass(
+				"Dust", shader: Self.shader, vertex: "scatter", fragment: "grain", format: Self.format, blends: true)
+		else { return nil }
+		(device, queue, pipeline) = pass
 	}
 
 	/// The middle square of the cover, as the card shows it.
