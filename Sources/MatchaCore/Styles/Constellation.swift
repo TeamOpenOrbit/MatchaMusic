@@ -255,7 +255,7 @@ public struct Constellation: LyricStyle {
 		if k >= 0 {
 			var shown: Float = 1
 			if k + 1 == words.count || song.floors[k + 1] == k + 1 {
-				shown -= ramp(time - max(words[k].start, words[k].end) - quietDelay, quietFade)
+				shown -= ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
 			}
 			if fresh, let coming {
 				shown *= 1 - ramp(time - (words[coming].start - nodes[coming].lead), max(min(nodes[coming].lead, clearing), 1e-3))

@@ -63,7 +63,7 @@ private func times(of words: [Word]) -> [Double] {
 	let last = words.last?.end ?? 0
 	var times = stride(from: -0.5, through: last + 2, by: 1 / 120).map { $0 }
 	for word in words {
-		for edge in [word.start, word.start + 0.15, word.start + 0.2, word.start - 1.2, word.end + 1.2, word.end + 1.5] {
+		for edge in [word.start, word.start + 0.15, word.start + 0.2, word.start - 1.2, word.end + 0.9, word.end + 1.2] {
 			times += [edge - 1e-7, edge + 1e-7]
 		}
 	}
@@ -86,7 +86,7 @@ private func key(_ placed: Placed) -> String { "\(placed.id)\(placed.role)" }
 	for style in styles.map({ $0(words, stage()) }) {
 		for (i, word) in words.enumerated() {
 			let next = i + 1 < words.count ? words[i + 1].start : word.end + 1
-			let until = min(next, word.end + 1.2) - 1e-6
+			let until = min(next, word.end + fadeAfter) - 1e-6
 			let landed = style.layout(at: word.start + 0.2)
 			#expect(!landed.isEmpty)
 			for time in stride(from: word.start + 0.2, to: until, by: 0.05) {
@@ -258,6 +258,24 @@ private func glances(at words: [Word]) -> [Double] {
 		#expect(abs(first[0].center.y - Float(widescreen.midY)) < 0.03, "alone in the middle")
 		#expect(style.layout(at: words[2].start + 0.02)[0].center == first[0].center, "the first word does not travel")
 		#expect(style.layout(at: words[3].end + 2).isEmpty)
+	}
+}
+
+/// The stage hides the words when the cover takes their place: they have faded out by then, not only begun.
+@Test func theWordsHaveFadedByTheTimeTheyAreHidden() {
+	let words = song([("one", 0.5, 0), ("two", 0.5, 0), ("three", 0.5, 7), ("four", 0.5, 0)])
+	let sky: @Sendable ([Word], Stage) -> any LyricStyle = { Constellation($0, on: $1) }
+	for (index, style) in (styles + [sky]).map({ $0(words, stage()) }).enumerated() {
+		// before a break, and at the end
+		for last in [1, 3] {
+			let hidden = words[last].end + quietDelay
+			#expect(!artAt(words, at: hidden - 1e-3).art && artAt(words, at: hidden).art, "hidden from \(hidden)")
+			let strongest = { (time: Double) in style.layout(at: time).map(\.opacity).max() ?? 0 }
+			#expect(strongest(hidden - 0.35) > 0.95, "style \(index) is whole before its fade")
+			#expect(strongest(hidden - 0.15) > 0.2 && strongest(hidden - 0.15) < 0.8, "style \(index) fades")
+			#expect(strongest(hidden - 0.01) < 0.1, "style \(index) is gone when hidden")
+			#expect(nextMove(words, after: hidden - 0.35).map { abs($0 - (hidden - 0.3)) < 1e-9 } == true, "and wakes for the fade")
+		}
 	}
 }
 

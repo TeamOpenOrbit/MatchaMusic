@@ -113,6 +113,8 @@ public func backdrop(_ placed: [Placed], words: [Word], at time: Double, center:
 typealias Spot = SIMD3<Float>
 
 let quietFade = 0.3
+/// After the last word: the fade is over at `quietDelay`, when the stage hides the words.
+let fadeAfter = quietDelay - quietFade
 private let boxFade = 0.08
 private let colorFade = 0.12
 let stillFade = 0.15
@@ -225,7 +227,7 @@ struct Song: Sendable {
 		if k < 0 { return [] }
 		var shown: Float = 1
 		if k + 1 == words.count || floors[k + 1] == k + 1 {
-			shown -= ramp(time - max(words[k].start, words[k].end) - quietDelay, quietFade)
+			shown -= ramp(time - max(words[k].start, words[k].end) - fadeAfter, quietFade)
 		}
 		if shown <= 0 { return [] }
 		let floor = floors[k]

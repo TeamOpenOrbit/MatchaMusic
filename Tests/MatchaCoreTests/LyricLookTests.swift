@@ -118,9 +118,9 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 	let words = song([(1, 0.4), (2, 0.4), (10, 0.4)])
 	#expect(nextMove(words, after: 0) == 1)
 	#expect(nextMove(words, after: 1) == 2)
-	#expect(nextMove(words, after: 2.5) == 2.4 + quietDelay, "a break follows the second word")
-	#expect(nextMove(words, after: 2.4 + quietDelay) == 10)
-	#expect(nextMove(words, after: 10) == 10.4 + quietDelay, "the song's last word")
+	#expect(nextMove(words, after: 2.5) == 2.4 + fadeAfter, "a break follows the second word")
+	#expect(nextMove(words, after: 2.4 + fadeAfter) == 10)
+	#expect(nextMove(words, after: 10) == 10.4 + fadeAfter, "the song's last word")
 	#expect(nextMove(words, after: 20) == nil)
 	#expect(nextMove([], after: 0) == nil)
 }
@@ -132,7 +132,7 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 		#expect(abs(stillness(style, words, at: 0) - 1) < 1e-9, "empty until the first word")
 		#expect(stillness(style, words, at: 1.05) == 0, "landing")
 		#expect(abs(stillness(style, words, at: 1.5) - 0.5) < 1e-9)
-		#expect(stillness(style, words, at: 2.4 + quietDelay + 0.1) == 0, "fading")
+		#expect(stillness(style, words, at: 2.4 + fadeAfter + 0.1) == 0, "fading")
 		#expect(abs(stillness(style, words, at: 5) - 5) < 1e-9, "empty through the break")
 		#expect(stillness(style, words, at: 20) == .infinity)
 	}
