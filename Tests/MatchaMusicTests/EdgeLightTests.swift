@@ -114,7 +114,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	#expect(light.frameRate == 30)
 	light.frameRate = 60
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 60)
-	defaults.set(0, forKey: EdgeLight.rateKey)
+	defaults.set(0, forKey: Look.rateKey)
 	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).frameRate == 30)
 }
 

@@ -64,14 +64,14 @@ struct LightRenderer {
 		encoder.setFragmentTexture(map, index: 0)
 		encoder.setFragmentBytes(ring.colors, length: ring.colors.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
 		encoder.setFragmentBytes(ring.thickness, length: ring.thickness.count * MemoryLayout<Float>.stride, index: 1)
-		var underNotch = Ring.underNotch
-		encoder.setFragmentBytes(&underNotch, length: MemoryLayout<Float>.stride, index: 2)
+		var soft = SIMD2(ring.underNotch, ring.glow)
+		encoder.setFragmentBytes(&soft, length: MemoryLayout<SIMD2<Float>>.stride, index: 2)
 		encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 		encoder.endEncoding()
 	}
 
 	// One falloff of depth over local thickness: flat at the edge, half at 1, a tenth near 1.9 and
-	// nothing from 3.4, with no step anywhere.
+	// nothing from 3.4, with no step anywhere. `glow` stretches or tightens what lies past the half.
 	private static let shader = """
 		#include <metal_stdlib>
 		using namespace metal;
@@ -81,12 +81,14 @@ struct LightRenderer {
 		}
 
 		fragment float4 light(float4 position [[position]], texture2d<float> map [[texture(0)]],
-				constant float4 *colors [[buffer(0)]], constant float *thickness [[buffer(1)]], constant float &underNotch [[buffer(2)]]) {
+				constant float4 *colors [[buffer(0)]], constant float *thickness [[buffer(1)]], constant float2 &soft [[buffer(2)]]) {
 			float3 at = map.read(uint2(position.xy)).xyz;
 			float along = at.x * \(Ring.samples);
 			uint i = uint(along) % \(Ring.samples), j = (i + 1) % \(Ring.samples);
-			float x = at.y / mix(mix(thickness[i], thickness[j], fract(along)), underNotch, at.z);
-			float strength = (1 - smoothstep(2.2, 3.4, x)) / (1 + pow(x, 3.5));
+			float x = at.y / mix(mix(thickness[i], thickness[j], fract(along)), soft.x, at.z);
+			float strength = (1 - smoothstep(1 + 1.2 * soft.y, 1 + 2.4 * soft.y, x)) / (1 + pow(x, 3.5 / sqrt(soft.y)));
+			// the map stops at 0.2: a thick soft light ends before it, not at it
+			strength *= 1 - smoothstep(0.155, 0.198, at.y);
 			float4 color = mix(colors[i], colors[j], fract(along)) * strength;
 			if (color.a <= 0) return 0;
 			// a different rounding at every pixel hides the steps of 8 bits
