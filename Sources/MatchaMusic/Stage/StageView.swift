@@ -14,6 +14,11 @@ import MatchaCore
 	let title = NSTextField(wrappingLabelWithString: "")
 	let artist = NSTextField(wrappingLabelWithString: "")
 	private(set) var buttons: [Control: StageButton] = [:]
+	/// Opens the settings panel, at a part of it or where it was.
+	var showPanel: (LookSection?) -> Void = { _ in }
+	/// The words are on another display only, so this one shows the cover.
+	var isWordless = false { didSet { if isWordless != oldValue { render() } } }
+	let hint = NSTextField(labelWithString: "")
 	var openSettings = {
 		_ = NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
 	}
@@ -41,7 +46,12 @@ import MatchaCore
 			label.isSelectable = false
 			label.wantsLayer = true
 		}
-		for view in [art, lyrics, mark, title, artist] { addSubview(view) }
+		hint.wantsLayer = true
+		hint.alignment = .center
+		hint.textColor = .white
+		hint.font = .systemFont(ofSize: 15, weight: .semibold)
+		hint.alphaValue = 0
+		for view in [art, lyrics, mark, title, artist, hint] { addSubview(view) }
 		for control in Control.allCases {
 			let button = StageButton(control)
 			button.target = self
@@ -73,12 +83,16 @@ import MatchaCore
 	// MARK: - what is shown
 
 	func render(resized: Bool = false) {
-		let next = model.screen
+		let next = isWordless && model.screen == .lyrics ? .art : model.screen
 		let previous = screen
 		let playback = model.state.playback
 		let track = playback?.track
 		let cover = track == nil ? nil : model.cover
 		let isLightOn = light.isOn
+		let looks = light.looks
+		let look = looks.look
+		let offset = look.offset(song: track.map { songKey(title: $0.title, artist: $0.artist) }, output: looks.output?.id)
+		model.lyricOffset = offset
 		guard bounds.width > 0, bounds.height > 0 else { return }
 		(screen, size) = (next, bounds.size)
 
@@ -107,9 +121,9 @@ import MatchaCore
 		if next == .lyrics, case .words(let words) = model.lyrics, let playback, let track {
 			let height = bounds.height
 			lyrics.show(
-				LyricSong(words: words, genre: track.genre, seed: textSeed(track.title + "\n" + track.artist)),
+				LyricSong(words, of: track),
 				playback: playback, colors: cover?.colors ?? titleColors(track.title),
-				area: layout.lyrics.applying(CGAffineTransform(scaleX: 1 / height, y: 1 / height)))
+				area: layout.lyrics.applying(CGAffineTransform(scaleX: 1 / height, y: 1 / height)), look: look, offset: offset)
 		}
 		lyrics.isHidden = next != .lyrics
 		dim()
@@ -223,7 +237,9 @@ import MatchaCore
 			for (item, frame) in zip(row, layout.row(row.map(\.1), at: middle)) { frames[item.0] = frame }
 		}
 		if let middle = layout.tools ?? (screen == .closed || screen == .denied ? CGPoint(x: bounds.midX, y: bounds.height * 0.93) : nil) {
-			let row: [Control] = playback?.track != nil || isStopped ? [.playlists, .light, .fullScreen] : [.light, .fullScreen]
+			let row = Control.allCases.filter {
+				[.light, .style, .settings, .fullScreen].contains($0) || $0 == .playlists && (playback?.track != nil || isStopped)
+			}
 			for (control, frame) in zip(row, layout.row(row.map { _ in round }, at: middle)) { frames[control] = frame }
 		}
 		if let middle = layout.action {
@@ -241,6 +257,8 @@ import MatchaCore
 		buttons[.forward]?.show("goforward.15", name: "15초 앞으로")
 		buttons[.playlists]?.show("music.note.list", name: "플레이리스트")
 		buttons[.light]?.show(isLightOn ? "lightbulb.fill" : "lightbulb.slash", name: isLightOn ? "테두리 빛 끄기" : "테두리 빛 켜기")
+		buttons[.style]?.show("textformat", name: "가사 스타일")
+		buttons[.settings]?.show("gearshape.fill", name: "설정")
 		buttons[.fullScreen]?.show(
 			isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
 			name: isFull ? "전체 화면 끝내기" : "전체 화면")
@@ -340,10 +358,47 @@ import MatchaCore
 		case .forward: model.send(.seek(by: 15))
 		case .playlists: showPlaylists()
 		case .light: light.isOn.toggle()
+		case .style: showPanel(.words)
+		case .settings: showPanel(nil)
 		case .fullScreen: window?.toggleFullScreen(nil)
 		case .action:
 			if screen == .denied { openSettings() } else { model.send(.open) }
 		}
+	}
+
+	/// Moves the words a tenth of a second, for this song or for everything on this output device, and says so.
+	func nudge(by tenths: Int, onDevice: Bool) {
+		guard screen?.isStage == true else { return }
+		let looks = light.looks
+		let track = model.state.playback?.track
+		guard let key = onDevice ? looks.output?.id : track.map({ songKey(title: $0.title, artist: $0.artist) }) else { return }
+		var moved = 0
+		looks.change { moved = $0.nudge(onDevice ? \.outputOffsets : \.songOffsets, key, by: tenths) }
+		let what = onDevice ? "모든 곡 가사" : "가사"
+		say(
+			moved == 0
+				? "\(what) 시간 원래대로"
+				: "\(what) \(String(format: "%.1f", Double(abs(moved)) / 10))초 \(moved > 0 ? "빠르게" : "늦게")")
+	}
+
+	/// A short note over the foot of the stage, gone after a moment.
+	private func say(_ text: String) {
+		hint.stringValue = text
+		hint.sizeToFit()
+		hint.frame = CGRect(x: bounds.midX - 160, y: bounds.height * 0.9 - hint.frame.height, width: 320, height: hint.frame.height)
+		if let words = lyrics.view?.area, !lyrics.isHidden {
+			hint.frame.origin.x = words.midX * bounds.height - 160
+		}
+		hint.alphaValue = 1
+		NSAccessibility.post(
+			element: hint, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+		let fade = CAKeyframeAnimation(keyPath: "opacity")
+		fade.values = [1, 1, 0]
+		fade.keyTimes = [0, 0.8, 1]
+		fade.duration = 2
+		fade.fillMode = .forwards
+		fade.isRemovedOnCompletion = false
+		hint.layer?.add(fade, forKey: "fade")
 	}
 
 	/// Space: whatever the play button would do, when there is a Music to tell.

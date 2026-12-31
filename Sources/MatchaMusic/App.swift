@@ -20,6 +20,8 @@ struct MatchaMusicApp: App {
 		Task { @MainActor in
 			light.show()
 			stage.start()
+			// for looking at the panel without clicking; it takes no keyboard
+			if isDemo, CommandLine.arguments.contains("--panel") { stage.showLook(activating: false) }
 		}
 	}
 
@@ -27,6 +29,8 @@ struct MatchaMusicApp: App {
 		MenuBarExtra("MatchaMusic", systemImage: "music.note") {
 			MusicMenu(status: music)
 			Button("무대 열기") { stage.open() }
+			Button("설정…") { stage.showLook() }
+				.keyboardShortcut(",")
 			Toggle("테두리 빛", isOn: Bindable(light).isOn)
 			Picker("빛 프레임", selection: Bindable(light).frameRate) {
 				ForEach(EdgeLight.frameRates, id: \.self) { Text("초당 \($0)프레임").tag($0) }
