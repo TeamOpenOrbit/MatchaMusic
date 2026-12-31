@@ -281,21 +281,29 @@ struct Frame {
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
 	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
-	var kicks = 0
-	let ear = Ear.demo {
-		kicks += 1
-		light.kick()
-	}
-	light.ear = ear
-	light.update(.playing(track("A"), position: 0, readAt: .now))
 	/// How far the light is past where its steady speed alone would have it, long after it began.
 	func ahead() -> Double {
 		let later = CACurrentMediaTime() + 10
 		return light.motion.laps(at: later) - later / 2.8
 	}
-	let start = ahead()
-	while kicks < 3 { try? await Task.sleep(for: .milliseconds(20)) }
-	#expect(abs(ahead() - start - 3 * LightMotion.push) < 0.001)
+	// A kick that lands while the last push is under way cuts it short, and a busy machine hands two
+	// beats over that close. So only the kicks that come after it has died are measured.
+	var kicks = 0
+	var whole = 0
+	var last = -Double.infinity
+	light.ear = .demo {
+		let before = ahead()
+		let now = CACurrentMediaTime()
+		light.kick()
+		kicks += 1
+		if now - last > 2 * LightMotion.pushTime {
+			#expect(abs(ahead() - before - LightMotion.push) < 0.001)
+			whole += 1
+		}
+		last = now
+	}
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	while whole < 3 { try? await Task.sleep(for: .milliseconds(20)) }
 	light.update(.paused(track("A"), at: 1))
 	let after = kicks
 	try? await Task.sleep(for: .milliseconds(700))
