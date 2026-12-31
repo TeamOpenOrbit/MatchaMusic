@@ -3,7 +3,6 @@ public let lyricLead = 0.05
 
 private let longBreak = 5.0  // seconds without singing
 let quietDelay = 1.2  // the stage goes quiet this long after the singing stops
-public let breakEnd = 1.2  // a break is over this long before the next word: the cover takes 1.4 s to step aside
 
 /// The last word that has started; nil before the first. `words` are sorted by start.
 public func wordIndex(_ words: [Word], at time: Double) -> Int? {
@@ -18,7 +17,7 @@ public func wordIndex(_ words: [Word], at time: Double) -> Int? {
 
 /// Nobody sings for a while: before the first word, between words, after the last.
 /// `lead` is how long before the next word the quiet is over.
-public func quietAt(_ words: [Word], _ index: Int?, at time: Double, until lead: Double = breakEnd) -> Bool {
+public func quietAt(_ words: [Word], _ index: Int?, at time: Double, until lead: Double) -> Bool {
 	let next = index.map { $0 + 1 } ?? 0
 	let from = index.map { words[$0].end } ?? 0
 	let to = next < words.count ? words[next].start : .infinity
