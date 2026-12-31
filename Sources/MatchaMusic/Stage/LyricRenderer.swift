@@ -1,0 +1,154 @@
+import MatchaCore
+import Metal
+
+/// The one Metal pass that draws placed words, for the view and for pictures made off screen. It
+/// knows nothing about the style that placed them.
+struct LyricRenderer: Sendable {
+	static let format = MTLPixelFormat.bgra8Unorm
+
+	let device: MTLDevice
+	let queue: MTLCommandQueue
+	private let pipeline: MTLRenderPipelineState
+
+	static let shared = LyricRenderer()
+
+	init?() {
+		guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
+		self.device = device
+		self.queue = queue
+		do {
+			let library = try device.makeLibrary(source: Self.shader, options: nil)
+			let descriptor = MTLRenderPipelineDescriptor()
+			descriptor.vertexFunction = library.makeFunction(name: "bend")
+			descriptor.fragmentFunction = library.makeFunction(name: "paint")
+			let color = descriptor.colorAttachments[0]!
+			color.pixelFormat = Self.format
+			color.isBlendingEnabled = true
+			color.sourceRGBBlendFactor = .one
+			color.sourceAlphaBlendFactor = .one
+			color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+			color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+			pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+		} catch {
+			NSLog("Lyric shader failed: %@", String(describing: error))
+			return nil
+		}
+	}
+
+	/// The same layout as `Quad` in the shader.
+	private struct Quad {
+		var color: SIMD4<Float>
+		var view, origin, size, lens: SIMD2<Float>
+		var radius, row, bend, level: Float
+		var columns, rows, own: UInt32
+	}
+
+	/// `target` is the whole view. The lens stands still on `lens`, in screen heights.
+	func draw(
+		_ placed: [Placed], sprites: [Int: WordSprites], colors: LyricColors, lens: SIMD2<Float>, into target: MTLTexture,
+		with commands: MTLCommandBuffer
+	) {
+		let pass = MTLRenderPassDescriptor()
+		pass.colorAttachments[0].texture = target
+		pass.colorAttachments[0].loadAction = .clear
+		pass.colorAttachments[0].storeAction = .store
+		pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+		guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+		encoder.setRenderPipelineState(pipeline)
+		let view = SIMD2(Float(target.width), Float(target.height))
+
+		func draw(_ sprite: Sprite?, _ word: Placed, _ color: SIMD3<Float>, _ alpha: Float, own: Bool = false) {
+			guard let sprite, alpha > 0 else { return }
+			let height = word.height * view.y
+			var origin = word.center * view.y + SIMD2(sprite.rect.x, sprite.rect.y) * height
+			let size = SIMD2(sprite.rect.z, sprite.rect.w) * height
+			// texels on a pixel: at rest, a picture at its own size lands on whole pixels
+			if word.bend == 0, abs(height / sprite.density - 1) < 0.002 { origin = origin.rounded(.toNearestOrEven) }
+			let texels = word.blur * view.y * sprite.density / height
+			let cells: (UInt32, UInt32) = word.bend > 0 ? (48, 16) : (1, 1)
+			var quad = Quad(
+				color: SIMD4(color * alpha, alpha), view: view, origin: origin, size: size, lens: lens * view.y,
+				radius: 0.48 * view.y, row: word.center.y * view.y, bend: word.bend,
+				level: min(max(log2(max(texels, 1)), 0), Float(max(sprite.texture.mipmapLevelCount - 2, 0))),
+				columns: cells.0, rows: cells.1, own: own ? 1 : 0)
+			encoder.setVertexBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
+			encoder.setFragmentBytes(&quad, length: MemoryLayout<Quad>.stride, index: 0)
+			encoder.setFragmentTexture(sprite.texture, index: 0)
+			encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Int(cells.0 * cells.1) * 6)
+		}
+
+		// oldest first: the sung word's shape covers what reaches into it, so no letters are lost on it
+		for word in placed {
+			if word.role == .icon {
+				draw(sprites[word.id]?.icon, word, colors.icon, word.opacity)
+				continue
+			}
+			if let box = colors.box { draw(sprites[word.id]?.box, word, box, word.box * word.opacity) }
+			let plain = colors.past + (colors.current - colors.past) * word.current
+			// the letters follow their box, so dark ones are light again before the box has gone
+			let color = plain + (colors.onBox - plain) * (colors.box == nil ? 0 : word.box)
+			draw(sprites[word.id]?.letters, word, color, word.opacity)
+			draw(sprites[word.id]?.emoji, word, .one, word.opacity, own: true)
+		}
+		encoder.endEncoding()
+	}
+
+	// The lens bends each word about its own row: that row keeps its width and place, what is above
+	// and below it narrows away from the lens, and the ends bow towards the middle.
+	private static let shader = """
+		#include <metal_stdlib>
+		using namespace metal;
+
+		struct Quad {
+			float4 color;
+			float2 view, origin, size, lens;
+			float radius, row, bend, level;
+			uint columns, rows, own;
+		};
+		struct Point {
+			float4 position [[position]];
+			float2 uv;
+		};
+
+		vertex Point bend(uint i [[vertex_id]], constant Quad &q [[buffer(0)]]) {
+			const float2 corners[6] = {float2(0, 0), float2(1, 0), float2(0, 1), float2(0, 1), float2(1, 0), float2(1, 1)};
+			uint cell = i / 6;
+			float2 uv = (float2(cell % q.columns, cell / q.columns) + corners[i % 6]) / float2(q.columns, q.rows);
+			float2 p = q.origin + uv * q.size;
+			if (q.bend > 0) {
+				float2 d = p - q.lens;
+				float angle = clamp(d.y / q.radius, -1.3f, 1.3f);
+				float row = clamp((q.row - q.lens.y) / q.radius, -1.3f, 1.3f);
+				float side = d.x / q.view.y;
+				float2 seen = float2(q.lens.x + d.x * cos(angle) / cos(row), p.y - 0.5 * d.y * side * side);
+				p = mix(p, seen, q.bend);
+			}
+			return {float4(p.x / q.view.x * 2 - 1, 1 - p.y / q.view.y * 2, 0, 1), uv};
+		}
+
+		// a cubic B-spline of one mip level in four taps: a blur without the blocks of a bilinear one
+		static float4 smooth(texture2d<float> picture, float2 uv, float level) {
+			constexpr sampler s(filter::linear, mip_filter::nearest, address::clamp_to_edge);
+			float2 size = float2(picture.get_width(uint(level)), picture.get_height(uint(level)));
+			float2 x = uv * size - 0.5, i = floor(x), f = x - i;
+			float2 w0 = (1 - f) * (1 - f) * (1 - f) / 6, w1 = (4 - 6 * f * f + 3 * f * f * f) / 6, w3 = f * f * f / 6;
+			float2 w2 = 1 - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3;
+			float2 a = (i - 0.5 + w1 / g0) / size, b = (i + 1.5 + w3 / g1) / size;
+			return g0.y * (g0.x * picture.sample(s, a, metal::level(level)) + g1.x * picture.sample(s, float2(b.x, a.y), metal::level(level)))
+				+ g1.y * (g0.x * picture.sample(s, float2(a.x, b.y), metal::level(level)) + g1.x * picture.sample(s, b, metal::level(level)));
+		}
+
+		fragment float4 paint(Point in [[stage_in]], constant Quad &q [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
+			// the bias keeps a word crisp that rests a little under its largest size
+			constexpr sampler sharp(filter::linear, mip_filter::linear, address::clamp_to_edge);
+			float4 texel = picture.sample(sharp, in.uv, bias(-0.5));
+			if (q.level > 0) {
+				float low = floor(q.level);
+				float4 soft = mix(smooth(picture, in.uv, max(low, 1.0)), smooth(picture, in.uv, max(low, 1.0) + 1), fract(q.level));
+				texel = mix(texel, soft, min(q.level, 1.0));
+			}
+			// an emoji keeps its colours and only fades
+			return q.own != 0 ? texel * q.color.a : q.color * texel.r;
+		}
+		"""
+}
