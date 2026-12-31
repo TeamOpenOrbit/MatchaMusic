@@ -61,6 +61,13 @@ private struct Lettering {
 	}
 
 	func width(_ text: String) -> Float { Float(CTLineGetTypographicBounds(typeset(text), nil, nil, nil) / ascender) }
+
+	/// Where the letters of `line` really are, in font units from the baseline.
+	func ink(_ line: CTLine, advance: CGFloat) -> CGRect {
+		// no paths, as with emoji alone, gives no ink
+		let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+		return glyphs.isNull || glyphs.isEmpty ? CGRect(x: 0, y: 0, width: advance, height: ascender) : glyphs
+	}
 }
 
 /// The width of a word drawn so that an h is 1 tall.
@@ -69,6 +76,21 @@ private struct Lettering {
 /// The same for another face.
 func wordWidth(in face: Look.Face) -> @Sendable (String) -> Float {
 	{ Lettering(face).width($0) }
+}
+
+/// How far a word's box and letters reach, as `WordRaster` draws them.
+func boxReach(_ shape: BoxShape, roundness: CGFloat, face: Look.Face) -> @Sendable (String) -> Reach {
+	{ text in
+		let lettering = Lettering(face)
+		let ascender = lettering.ascender
+		let line = lettering.typeset(text)
+		let advance = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+		let ink = lettering.ink(line, advance: advance)
+		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: fontSize, roundness: roundness)
+		return Reach(
+			side: Float(-box.minX / ascender), above: Float(box.maxY / ascender) - 0.5, below: 0.5 - Float(box.minY / ascender),
+			under: Float(max(-ink.minY, 0) / ascender))
+	}
 }
 
 /// Turns words into textures. Safe on any thread.
@@ -106,9 +128,7 @@ struct WordRaster: Sendable {
 			let font = attributes[kCTFontAttributeName as String] as! CTFont
 			return CTFontGetSymbolicTraits(font).contains(.traitColorGlyphs)
 		}
-		// no paths, as with emoji alone, gives no ink
-		let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-		let ink = glyphs.isNull || glyphs.isEmpty ? CGRect(x: 0, y: 0, width: advance, height: ascender) : glyphs
+		let ink = lettering.ink(line, advance: advance)
 		let frame = CGRect(x: 0, y: -down, width: advance, height: up + down).union(ink)
 		let limit = colored.contains(true) ? Self.colorPixels : Self.pixels
 		let scale = fit(frame.size, scale: height / ascender, pad: 0.15 * height, pixels: limit)

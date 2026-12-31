@@ -270,6 +270,11 @@ struct Frame {
 	NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
 	#expect(light.windows.map(ObjectIdentifier.init) == made)
 
+	// macOS moves windows off a display that goes away, which may be back before the notice comes
+	light.windows[0].panel.setFrameOrigin(NSPoint(x: 77, y: 33))
+	NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+	#expect(light.windows.map(\.panel.frame) == NSScreen.screens.map(\.frame))
+
 	// what does change the windows still does
 	light.looks.change { $0.thickness = 1.5 }
 	#expect(light.windows.map(ObjectIdentifier.init) == made, "a setting that is only drawn")

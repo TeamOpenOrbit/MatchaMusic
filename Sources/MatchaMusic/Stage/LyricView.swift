@@ -61,25 +61,6 @@ extension LyricSong {
 	}
 }
 
-/// How far a word's box and letters reach, by the numbers `WordRaster` draws them with.
-func boxReach(_ shape: BoxShape, roundness: CGFloat, face: Look.Face) -> @Sendable (String) -> Reach {
-	{ text in
-		let font = letterFont(face)
-		func line(_ text: String) -> CTLine {
-			CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
-		}
-		let ascender = CTLineGetBoundsWithOptions(line("h"), .useGlyphPathBounds).height
-		let word = line(text)
-		let advance = CGFloat(CTLineGetTypographicBounds(word, nil, nil, nil))
-		let glyphs = CTLineGetBoundsWithOptions(word, .useGlyphPathBounds)
-		let ink = glyphs.isNull || glyphs.isEmpty ? CGRect(x: 0, y: 0, width: advance, height: ascender) : glyphs
-		let box = shape.rect(advance: advance, ink: ink.minY...ink.maxY, em: CTFontGetSize(font), roundness: roundness)
-		return Reach(
-			side: Float(-box.minX / ascender), above: Float(box.maxY / ascender) - 0.5, below: 0.5 - Float(box.minY / ascender),
-			under: Float(max(-ink.minY, 0) / ascender))
-	}
-}
-
 /// One song set up for one size of stage: what the view draws, and what pictures made off screen draw.
 struct LyricScene {
 	let words: [Word]

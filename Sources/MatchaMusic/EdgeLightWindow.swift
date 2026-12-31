@@ -209,7 +209,10 @@ import QuartzCore
 		let next = lit.map {
 			LitDisplay(id: $0.id, frame: $0.frame, scale: $0.backingScaleFactor, shape: shape(ScreenShape($0)))
 		}
-		guard next != displays || windows.count != next.count else { return }
+		if next == displays, windows.count == next.count {
+			// one that was gone for a moment has had its window moved to another
+			return zip(windows, next).forEach { $0.panel.setFrame($1.frame, display: false) }
+		}
 		displays = next
 		windows.forEach { $0.close() }
 		windows = zip(lit, next).compactMap { screen, display in
@@ -298,7 +301,7 @@ final class LightPanel: NSPanel {
 
 /// The light of one display: its panel, its picture of the screen's shape and its display link.
 @MainActor final class LightWindow: NSObject {
-	private let panel: LightPanel
+	let panel: LightPanel
 	private let layer = CAMetalLayer()
 	private let map: MTLTexture
 	private var link: CADisplayLink?
