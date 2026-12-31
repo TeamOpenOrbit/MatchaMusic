@@ -101,7 +101,8 @@ class StageWindow: NSWindow {
 			self, selector: #selector(systemChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
 		for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
-			DistributedNotificationCenter.default().addObserver(self, selector: #selector(lockChanged), name: .init(name), object: nil)
+			DistributedNotificationCenter.default().addObserver(
+				self, selector: #selector(lockChanged), name: .init(name), object: nil, suspensionBehavior: .deliverImmediately)
 		}
 		for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
 			NotificationCenter.default.addObserver(self, selector: #selector(hiddenChanged), name: name, object: nil)
