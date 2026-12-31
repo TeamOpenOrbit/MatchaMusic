@@ -28,6 +28,8 @@ import QuartzCore
 		}
 	}
 	var reduceMotion = false { didSet { apply() } }
+	/// The first-run window shows the light before there is any music to read.
+	var isPreviewing = false { didSet { apply() } }
 
 	@ObservationIgnored private let player: any Player
 	@ObservationIgnored private let defaults: UserDefaults
@@ -100,7 +102,7 @@ import QuartzCore
 		let now = CACurrentMediaTime()
 		let (mode, lit): (LightMode, Bool) =
 			switch playback {
-			case nil, .closed, .denied: (.still, false)
+			case nil, .closed, .denied: isPreviewing ? (.playing, true) : (.still, false)
 			case .stopped: (.idle, true)
 			case .paused: (.still, true)
 			case .playing: (.playing, true)

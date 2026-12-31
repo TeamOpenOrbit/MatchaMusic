@@ -58,6 +58,7 @@ class StageWindow: NSWindow {
 	private(set) var window: StageWindow?
 	/// The person closed the window: it stays closed until the music starts anew, or they ask for it.
 	private var isDismissed = false
+	private var isStarted = false
 	private var awake: (any NSObjectProtocol)?
 
 	init(model: StageModel, light: EdgeLight) {
@@ -65,7 +66,10 @@ class StageWindow: NSWindow {
 		self.light = light
 	}
 
+	/// Calling it again does nothing.
 	func start() {
+		guard !isStarted else { return }
+		isStarted = true
 		model.follow()
 		follow()
 		NSWorkspace.shared.notificationCenter.addObserver(

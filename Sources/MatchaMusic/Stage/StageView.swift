@@ -14,9 +14,7 @@ import MatchaCore
 	let title = NSTextField(wrappingLabelWithString: "")
 	let artist = NSTextField(wrappingLabelWithString: "")
 	private(set) var buttons: [Control: StageButton] = [:]
-	var openSettings = {
-		_ = NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
-	}
+	var openSettings: () -> Void = MusicApp.openAutomationSettings
 	var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { didSet { render() } }
 
 	private var screen: StageScreen?
