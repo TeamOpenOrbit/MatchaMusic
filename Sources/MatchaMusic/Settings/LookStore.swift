@@ -28,7 +28,7 @@ struct OutputDevice: Equatable, Sendable {
 		new.normalize()
 		guard new != old else { return }
 		look = new
-		new.save(to: defaults, from: old)
+		new.save(to: defaults)
 		listeners.forEach { $0(old) }
 	}
 

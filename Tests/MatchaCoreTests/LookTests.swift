@@ -38,14 +38,14 @@ private var everything: Look {
 @Test func theLookComesBackAsItWasStored() {
 	let defaults = suite("round")
 	#expect(Look(defaults: defaults) == Look())
-	everything.save(to: defaults, from: Look())
+	everything.save(to: defaults)
 	#expect(Look(defaults: defaults) == everything)
 	// every field is away from automatic above, so a new one that is not stored fails here
 	for field in Mirror(reflecting: everything).children {
 		let empty = Mirror(reflecting: Look()).children.first { $0.label == field.label }!
 		#expect(String(describing: field.value) != String(describing: empty.value), "\(field.label!) is automatic in the fixture")
 	}
-	Look().save(to: defaults, from: everything)
+	Look().save(to: defaults)
 	#expect(stored(defaults, "round").isEmpty, "back to automatic leaves nothing behind")
 }
 
@@ -60,34 +60,33 @@ private var everything: Look {
 	look.normalize()
 	#expect(look == Look())
 	look.size = 1.2
-	look.save(to: defaults, from: Look())
+	look.save(to: defaults)
 	#expect(Set(stored(defaults, "little").keys) == [Look.key])
 	#expect((defaults.dictionary(forKey: Look.key) as NSDictionary?) == ["size": 1.2])
 }
 
-@Test func aSettingThatWasNotTouchedIsNotWritten() {
-	// a launch argument reads as a stored value, and must not become one
-	let defaults = suite("argument")
-	var before = Look()
-	before.light = false
-	var after = before
-	after.glow = 1.5
-	after.save(to: defaults, from: before)
-	#expect(Set(stored(defaults, "argument").keys) == [Look.key])
+/// Defaults of a run that was started with `-look`.
+private final class LaunchedWithALook: UserDefaults, @unchecked Sendable {
+	override func volatileDomain(forName name: String) -> [String: Any] {
+		name == UserDefaults.argumentDomain ? [Look.key: ["light": false]] : [:]
+	}
 }
 
-@Test func theLightKeepsItsEarlierKeys() {
-	let defaults = suite("legacy")
-	defaults.set(false, forKey: "edgeLight")
-	defaults.set(60, forKey: "edgeLightFrameRate")
-	#expect(Look(defaults: defaults).light == false && Look(defaults: defaults).frameRate == 60)
-	for (value, light) in [("NO", false as Bool?), ("YES", nil), ("maybe", nil)] {
-		defaults.set(value, forKey: "edgeLight")
-		#expect(Look(defaults: defaults).light == light, "\(value)")
+@Test func aLaunchArgumentIsNotMadePermanent() {
+	let defaults = LaunchedWithALook(suiteName: "MatchaCoreTests.argument")!
+	defaults.removePersistentDomain(forName: "MatchaCoreTests.argument")
+	var look = Look()
+	(look.light, look.glow) = (false, 1.5)
+	look.save(to: defaults)
+	#expect(stored(defaults, "argument").isEmpty)
+}
+
+@Test func aBrokenLightOrFrameRateReadsAsAutomatic() {
+	for (light, rate) in [("NO" as Any, 45 as Any), ([1], "60"), (0, 30.5)] {
+		#expect(Look(stored: ["light": light, "frameRate": rate]) == Look(), "\(light) \(rate)")
 	}
-	defaults.set([1], forKey: "edgeLight")
-	defaults.set(45, forKey: "edgeLightFrameRate")
-	#expect(Look(defaults: defaults) == Look())
+	let off = Look(stored: ["light": false, "frameRate": 60])
+	#expect(off.light == false && off.frameRate == 60)
 }
 
 @Test func aBrokenStoreReadsAsAutomatic() {
