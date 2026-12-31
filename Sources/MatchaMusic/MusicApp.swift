@@ -168,6 +168,11 @@ actor MusicApp: Player {
 		return try execute(script)
 	}
 
+	/// Where a refused permission is given back.
+	static func openAutomationSettings() {
+		NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
+	}
+
 	static func musicIsRunning() -> Bool {
 		NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains { !$0.isTerminated }
 	}
