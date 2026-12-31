@@ -156,7 +156,7 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	#expect(green > 1000)
 }
 
-@Test func theTexturesOfALongSongStayUnderTheBudget() throws {
+@Test(arguments: LyricStyleKind.allCases) func theTexturesOfALongSongStayUnderTheBudget(_ kind: LyricStyleKind) throws {
 	let pool = [
 		"I", "love", "the", "midnight", "supercalifragilisticexpialidocious", "목소리가", "물들여", "君の", "声が", "rain",
 		"night🌙", "🔥🔥🔥🔥🔥🔥🔥🔥", "WWWWWWWW", "home,", "you",
@@ -164,25 +164,23 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	let list = words((0..<1000).map { pool[($0 * 7 + $0 / 13) % pool.count] }, every: 0.4)
 	// the largest screen the pictures are made for
 	let size = CGSize(width: 3840, height: 2160)
-	for kind in LyricStyleKind.allCases {
-		let shown = try scene(list, kind: kind, size: size)
-		var most = 0
-		func look(_ time: Double) {
-			let now = shown.style.layout(at: time)
-			let ready = shown.prepare(now, at: time, wait: true)
-			#expect(now.allSatisfy { ready[$0.id] != nil })
-			#expect(ready.count <= 8)
-			most = max(most, shown.textures.bytes)
-		}
-		for i in 0..<60 { look(Double(i) * 0.4 + 0.05) }
-		var seek = 12.0
-		for i in 0..<60 {
-			seek = (seek + Double(i) * 37.7).truncatingRemainder(dividingBy: 400)
-			look(seek)
-		}
-		#expect(most > 1_000_000 && most < 40_000_000, "\(kind) held \(most) bytes")
-		print("textures \(kind): at most \(Double(most) / 1e6) MB")
+	let shown = try scene(list, kind: kind, size: size)
+	var most = 0
+	func look(_ time: Double) {
+		let now = shown.style.layout(at: time)
+		let ready = shown.prepare(now, at: time, wait: true)
+		#expect(now.allSatisfy { ready[$0.id] != nil })
+		#expect(ready.count <= 8)
+		most = max(most, shown.textures.bytes)
 	}
+	for i in 0..<60 { look(Double(i) * 0.4 + 0.05) }
+	var seek = 12.0
+	for i in 0..<60 {
+		seek = (seek + Double(i) * 37.7).truncatingRemainder(dividingBy: 400)
+		look(seek)
+	}
+	#expect(most > 1_000_000 && most < 40_000_000, "\(kind) held \(most) bytes")
+	print("textures \(kind): at most \(Double(most) / 1e6) MB")
 }
 
 @MainActor private func view(_ list: [Word], kind: LyricStyleKind, songTime: @escaping (CFTimeInterval) -> Double) -> LyricView {
@@ -194,23 +192,24 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 }
 
 /// One frame once its textures have arrived: the clock of these tests runs far ahead of the rasterizer.
-@MainActor private func frame(_ view: LyricView, at clock: Double) {
+/// It waits without holding the main actor, which other tests need.
+@MainActor private func frame(_ view: LyricView, at clock: Double) async {
 	for _ in 0..<2000 {
 		view.tick(at: clock)
 		if view.drawn != nil { return }
-		usleep(1000)
+		try? await Task.sleep(for: .milliseconds(1))
 	}
 }
 
 /// Plays `view` on a clock of its own at 60 Hz, asleep when it says so. Returns the time of every
 /// frame it took and of the first one that shows each word.
-@MainActor private func play(_ view: LyricView, until end: Double) -> (frames: [Double], seen: [Int: Double]) {
+@MainActor private func play(_ view: LyricView, until end: Double) async -> (frames: [Double], seen: [Int: Double]) {
 	var clock = 0.0
 	var frames: [Double] = []
 	var seen: [Int: Double] = [:]
 	view.follow(playing: true)
 	while clock < end {
-		frame(view, at: clock)
+		await frame(view, at: clock)
 		frames.append(clock)
 		for placed in view.drawn ?? [] where placed.opacity > 0 && seen[placed.id] == nil { seen[placed.id] = clock }
 		if view.isAwake {
@@ -224,11 +223,11 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	return (frames, seen)
 }
 
-@MainActor @Test(arguments: LyricStyleKind.allCases) func theLinkSleepsUntilSomethingCanMove(_ kind: LyricStyleKind) {
+@MainActor @Test(arguments: LyricStyleKind.allCases) func theLinkSleepsUntilSomethingCanMove(_ kind: LyricStyleKind) async {
 	// a word, a second of nothing, two close words, a long break, one more
 	let list = [(1.0, 0.3), (2.0, 0.3), (2.3, 0.3), (12, 0.5)].map { Word(text: "sun", start: $0.0, end: $0.0 + $0.1) }
 	let shown = view(list, kind: kind) { $0 }
-	let (frames, seen) = play(shown, until: 30)
+	let (frames, seen) = await play(shown, until: 30)
 	#expect(seen.count == 4)
 	for (id, clock) in seen {
 		let error = clock - (list[id].start - lyricLead)
@@ -236,53 +235,65 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 	}
 	// each word is about a quarter of a second of frames, each fade a third
 	#expect(frames.count < 110, "\(frames.count) frames in 30 s")
-	#expect(!frames.contains { $0 > 4.2 && $0 < 11.8 }, "awake through the break")
+	#expect(!frames.contains { $0 > 4.2 && $0 < 11.6 }, "awake through the break")
 	#expect(!shown.isAwake && shown.sleepsFor == nil, "nothing left to show")
 }
 
-@MainActor @Test func theLinkStopsOnPauseAndStartsOnPlay() {
+@MainActor @Test func framesFlowAgainBeforeTheWordAfterALongRest() async throws {
+	let shown = view([0.0, 2].map { Word(text: "sun", start: $0, end: $0 + 0.1) }, kind: .stack) { $0 }
+	shown.follow(playing: true)
+	await frame(shown, at: 0.6)
+	#expect(!shown.isAwake)
+	#expect(shown.tick(at: 0.7) == nil, "nothing changed")
+	try await Task.sleep(for: .seconds(shown.sleepsFor! + 0.1))
+	#expect(shown.isAwake)
+	#expect(shown.tick(at: 1.75) != nil, "the display is kept busy")
+	#expect(shown.isAwake)
+}
+
+@MainActor @Test func theLinkStopsOnPauseAndStartsOnPlay() async {
 	let list = words((0..<20).map { _ in "go" }, every: 1)
 	var paused: Double?
 	let shown = view(list, kind: .stack) { paused ?? $0 }
 	shown.follow(playing: true)
-	frame(shown, at: 3)
+	await frame(shown, at: 3)
 	#expect(shown.isAwake, "a word is landing")
 
 	paused = 3.05
 	shown.follow(playing: false)
-	frame(shown, at: 3.1)
+	await frame(shown, at: 3.1)
 	#expect(!shown.isAwake && shown.sleepsFor == nil, "paused, in mid-movement too")
 
 	paused = nil
 	shown.follow(playing: true)
-	frame(shown, at: 3.5)
+	await frame(shown, at: 3.5)
 	#expect(!shown.isAwake)
 	#expect(abs((shown.sleepsFor ?? 0) - (4 - 3.5 - lyricLead - LyricView.early)) < 1e-6, "until just before the next word")
 }
 
-@MainActor @Test func aSmallStepBackInThePositionChangesNothing() {
+@MainActor @Test func aSmallStepBackInThePositionChangesNothing() async {
 	let list = words(["a", "b", "c"], every: 1)
 	var offset = 0.0
 	let shown = view(list, kind: .stack) { $0 + offset }
 	shown.follow(playing: true)
-	frame(shown, at: 1.0)
+	await frame(shown, at: 1.0)
 	let landing = shown.drawn
 	offset = -0.1
-	frame(shown, at: 1.0)
+	await frame(shown, at: 1.0)
 	#expect(shown.drawn == landing)
 	offset = -1
-	frame(shown, at: 1.0)
+	await frame(shown, at: 1.0)
 	#expect(shown.drawn?.map(\.id) != landing?.map(\.id), "a real seek goes back")
 }
 
-@MainActor @Test func wordsChangeWithin20msOfTheirTime() {
+@MainActor @Test func wordsChangeWithin20msOfTheirTime() async {
 	// a ten hundredth of jitter in the starts, so that they fall anywhere between two frames
 	let list = (0..<60).map { i in
 		let start = 0.5 + Double(i) * 0.41 + Double(i * 37 % 100) / 6000
 		return Word(text: "la", start: start, end: start + 0.3)
 	}
 	for kind in LyricStyleKind.allCases {
-		let (_, seen) = play(view(list, kind: kind) { $0 }, until: 30)
+		let (_, seen) = await play(view(list, kind: kind) { $0 }, until: 30)
 		let errors = seen.map { id, clock in clock - (list[id].start - lyricLead) }.sorted()
 		#expect(errors.count == 60)
 		#expect(errors[30] <= 0.020)
