@@ -356,6 +356,28 @@ private final class Quiet: Player {
 	#expect(window.level.rawValue < LightPanel(frame: .zero).level.rawValue)
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func nudgingTheWordsAcrossALayoutChangeMovesTheStageToo() async {
+	_ = NSApplication.shared
+	let stage = model { _ in line("late", 10) }
+	let view = StageView(model: stage, light: EdgeLight(player: Quiet(), defaults: scratchSuite("nudgeAcross")))
+	let window = CountingWindow(stage: view, frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
+	view.layoutSubtreeIfNeeded()
+	// the cover steps aside at 9.35 s into the song: a moment short of that, and paused
+	stage.update(playing(song("A"), at: 9.27))
+	stage.update(.paused(song("A"), at: 9.27))
+	await wait { !words(stage.lyrics).isEmpty }
+	try? await Task.sleep(for: .milliseconds(100))
+	#expect(stage.screen == .art)
+
+	press(window, 124)
+	let want = StageLayout(.lyrics, size: view.bounds.size)
+	await wait { view.buttons[.play]!.frame.midX == want.transport!.x && !view.lyrics.isHidden }
+	#expect(stage.screen == .lyrics)
+	#expect(view.buttons[.play]!.frame.midX == want.transport!.x, "the buttons are those of the layout with words")
+	let area = view.lyrics.view?.area
+	#expect(area.map { $0.minX.isFinite && $0.width > 0 } == true, "the words have their place: \(String(describing: area))")
+}
+
 // MARK: - the demo
 
 @Test(.timeLimit(.minutes(1))) func theDemoAnswersEveryButton() async {
