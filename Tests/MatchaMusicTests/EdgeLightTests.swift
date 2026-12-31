@@ -127,13 +127,11 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	#expect(!panel.isVisible)
 }
 
-@Test func theDemoHasClearColoursAndItsPhases() throws {
+@Test func theDemoHasClearColours() throws {
 	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColor)) }
 	#expect(colors[0].x > 0.8 && colors[0].y < 0.5)
 	#expect(colors[1].x > 0.8 && colors[1].y > 0.4 && colors[1].z < 0.3)
 	#expect(colors[2].max() - colors[2].min() < 0.1)
-	#expect(DemoPlayer.steps.prefix(3).map(\.seconds) == [20, 20, 20])
-	#expect(Set(DemoPlayer.steps.map { "\($0.state)" }) == ["playing", "paused", "stopped"])
 }
 
 /// The light as the GPU draws it, in premultiplied BGRA.

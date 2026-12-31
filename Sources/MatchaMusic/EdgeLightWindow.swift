@@ -153,14 +153,9 @@ import QuartzCore
 /// The colour the light takes from a cover, or nil when it is not a picture.
 func coverColor(_ data: Data) -> SIMD3<Float>? {
 	guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-		let space = CGColorSpace(name: CGColorSpace.sRGB),
-		let context = CGContext(
-			data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 32 * 4, space: space,
-			bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-		let pixels = context.data
+		let pixels = coverPixels(image)
 	else { return nil }
-	context.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
-	return pickColors(Array(UnsafeRawBufferPointer(start: pixels, count: 32 * 32 * 4))).first
+	return pickColors(pixels).first
 }
 
 extension ScreenShape {
