@@ -139,7 +139,7 @@ private let demo = DemoPlayer.songs[0].track
 
 	// the panel, every section, whole and at its real size
 	let (panel, looks, model) = lookPanel(
-		"pictures", updates: .init(check: {}, newer: { "1.2.0" }))
+		"pictures", updates: .init(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." }))
 	model.isShown = true
 	model.enter()
 	await wait { model.cover != nil && model.lyrics != .loading }

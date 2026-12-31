@@ -19,9 +19,7 @@ import MatchaCore
 	/// The words are on another display only, so this one shows the cover.
 	var isWordless = false { didSet { if isWordless != oldValue { render() } } }
 	let hint = NSTextField(labelWithString: "")
-	var openSettings = {
-		_ = NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!)
-	}
+	var openSettings: () -> Void = MusicApp.openAutomationSettings
 	var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { didSet { render() } }
 
 	private var screen: StageScreen?

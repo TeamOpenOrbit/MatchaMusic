@@ -52,8 +52,8 @@ final class LookPanel: NSPanel {
 	/// The app's update check, when it has one.
 	struct Updates {
 		var check: @MainActor () -> Void
-		/// The newer version, when there is one.
-		var newer: @MainActor () -> String?
+		/// What the last check found, when there is something to say.
+		var note: @MainActor () -> String?
 	}
 
 	static let size = NSSize(width: 360, height: 640)
@@ -456,11 +456,11 @@ final class LookPanel: NSPanel {
 		wire(now) { updates.check() }
 		name(now, "업데이트 지금 확인")
 		add(page, now)
-		let newer = note("")
-		add(page, newer)
+		let found = note("")
+		add(page, found)
 		refreshers.append {
-			newer.stringValue = updates.newer().map { "새 버전 \($0)이 있습니다. 메뉴 막대에서 받습니다." } ?? ""
-			newer.isHidden = newer.stringValue.isEmpty
+			found.stringValue = updates.note() ?? ""
+			found.isHidden = found.stringValue.isEmpty
 		}
 	}
 

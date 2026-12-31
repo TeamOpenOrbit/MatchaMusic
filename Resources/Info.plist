@@ -6,6 +6,8 @@
 	<string>ko</string>
 	<key>CFBundleExecutable</key>
 	<string>MatchaMusic</string>
+	<key>CFBundleIconFile</key>
+	<string>MatchaMusic</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.teamopenorbit.matchamusic</string>
 	<key>CFBundleName</key>

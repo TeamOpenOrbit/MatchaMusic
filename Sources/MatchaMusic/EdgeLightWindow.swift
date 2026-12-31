@@ -24,6 +24,8 @@ import QuartzCore
 		set { looks.change { $0.frameRate = newValue } }
 	}
 	var reduceMotion = false { didSet { apply() } }
+	/// The first-run window shows the light before there is any music to read.
+	var isPreviewing = false { didSet { apply() } }
 
 	@ObservationIgnored private let player: any Player
 	@ObservationIgnored private var unseen: Set<Unseen> = []
@@ -97,7 +99,7 @@ import QuartzCore
 		let now = CACurrentMediaTime()
 		let (mode, lit): (LightMode, Bool) =
 			switch playback {
-			case nil, .closed, .denied: (.still, false)
+			case nil, .closed, .denied: isPreviewing ? (.playing, true) : (.still, false)
 			case .stopped: (.idle, true)
 			case .paused: (.still, true)
 			case .playing: (.playing, true)

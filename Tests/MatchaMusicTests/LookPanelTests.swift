@@ -47,7 +47,7 @@ private let berry = DemoPlayer.songs[0].track
 	return (panel, looks, model)
 }
 
-private let someUpdates = LookPanel.Updates(check: {}, newer: { "1.2.0" })
+private let someUpdates = LookPanel.Updates(check: {}, note: { "새 버전 1.2.0이 있습니다. 메뉴 막대에서 받습니다." })
 
 @MainActor private func key(_ window: NSWindow, _ code: UInt16, _ characters: String = "", modifiers: NSEvent.ModifierFlags = []) {
 	window.sendEvent(

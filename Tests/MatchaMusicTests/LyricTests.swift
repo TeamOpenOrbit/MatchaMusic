@@ -115,8 +115,10 @@ private func ink(_ picture: Picture, in columns: Range<Int>? = nil) -> CGRect? {
 	let bent = try box(1)
 	let curved = try #require(ink(bent))
 	func span(_ row: Int) -> Int { (0..<bent.width).count { bent.alpha($0, row) > 127 } }
-	let ratio = Double(span(Int(curved.maxY) - 12)) / Double(span(Int(curved.minY) + 12))
-	#expect(ratio > 0.75 && ratio < 0.93, "wider above than below: \(ratio)")
+	// a fifth in from each edge, clear of the slope of the edges themselves
+	let inset = curved.height / 5
+	let ratio = Double(span(Int(curved.maxY - inset))) / Double(span(Int(curved.minY + inset)))
+	#expect(ratio > 0.8 && ratio < 0.95, "wider above than below: \(ratio)")
 	#expect(abs(curved.midY - flat.midY) < 0.012 * 1080, "the row stays")
 	#expect(abs(curved.width - flat.width) < 0.08 * flat.width)
 }

@@ -75,6 +75,7 @@ class StageWindow: NSWindow {
 	var updates: LookPanel.Updates?
 	/// The person closed the window: it stays closed until the music starts anew, or they ask for it.
 	private var isDismissed = false
+	private var isStarted = false
 	private var awake: (any NSObjectProtocol)?
 
 	init(model: StageModel, light: EdgeLight) {
@@ -84,7 +85,10 @@ class StageWindow: NSWindow {
 
 	private var looks: LookStore { light.looks }
 
+	/// Calling it again does nothing.
 	func start() {
+		guard !isStarted else { return }
+		isStarted = true
 		looks.followOutput()
 		model.follow()
 		follow()
