@@ -35,4 +35,11 @@ public enum Playback: Equatable, Sendable {
 			return track.duration > 0 ? min(position, track.duration) : position
 		}
 	}
+
+	/// Whether this reading shows anything `old` does not already say. A playing song moves by itself,
+	/// so only a position the clock did not predict counts.
+	public func isNews(after old: Playback) -> Bool {
+		guard case .playing(let track, let position, let readAt) = self, case .playing = old else { return self != old }
+		return track != old.track || abs(position - old.position(at: readAt)) > 0.05
+	}
 }
