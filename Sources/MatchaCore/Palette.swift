@@ -1,4 +1,4 @@
-// The web demo's cover rules: the colours a cover gives, as RGB in 0...1.
+// The colours a cover or a title gives, as RGB in 0...1.
 
 /// Three colours from RGBA pixels, the strongest first.
 public func pickColors(_ rgba: [UInt8]) -> [SIMD3<Float>] {
@@ -22,7 +22,7 @@ public func pickColors(_ rgba: [UInt8]) -> [SIMD3<Float>] {
 
 	let pixels = Double(rgba.count / 4)
 	var hues: [(h: Double, s: Double, l: Double)] = []
-	// ties keep their order, as the web's sort does
+	// of two that weigh the same, the one earlier on the colour wheel comes first
 	for bin in bins.enumerated().sorted(by: { ($0.element.weight, $1.offset) > ($1.element.weight, $0.offset) }).map(\.element) {
 		// under 1% of the picture is compression noise
 		if hues.count == 3 || bin.weight < pixels * 0.4 { break }
@@ -76,7 +76,7 @@ private func toHSL(_ r: Double, _ g: Double, _ b: Double) -> (h: Double, s: Doub
 	return ((sixth * 60 + 360).truncatingRemainder(dividingBy: 360), span / (1 - abs(2 * light - 1)), light)
 }
 
-/// Whole degrees and percents, as the web writes its colours.
+/// The hue is rounded to whole degrees, saturation and lightness to whole percents.
 private func rgb(_ hue: Double, _ saturation: Double, _ lightness: Double) -> SIMD3<Float> {
 	let h = hue.rounded().truncatingRemainder(dividingBy: 360)
 	let s = (saturation * 100).rounded() / 100

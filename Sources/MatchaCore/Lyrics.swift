@@ -57,7 +57,7 @@ private let cjk = #"\p{sc=Hangul}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}"#
 let oneBeat = Pattern("[\(cjk)]")
 let letterOrNumber = Pattern(#"[\p{L}\p{N}]"#)
 
-// lyric files are read by the whitespace rules of the web: U+FEFF is a space, U+0085 is not
+// in a lyric file U+FEFF counts as a space, and U+0085 does not
 private let space = #"\t\n\x0B\f\r\x20\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF"#
 private func isSpace(_ scalar: Unicode.Scalar) -> Bool {
 	scalar == "\u{FEFF}" || (scalar.properties.isWhitespace && scalar != "\u{85}")
@@ -83,7 +83,7 @@ private let spacedWord = Pattern("[^\(space)]+[\(space)]*")
 private let unspacedScript = Pattern(#"[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]"#)
 
 // How long a word takes to sing. Letters mislead: "strengths" is as short as "the".
-// lowercased(with: nil) here and below: unlike lowercased(), it gives a last Σ its ς as the web does.
+// lowercased(with: nil) here and below: unlike lowercased(), it turns a word's last Σ into ς.
 private func beats(of word: String) -> Double {
 	let text = word.precomposedStringWithCanonicalMapping.lowercased(with: nil)
 	var beats = Double(oneBeat.count(text))
