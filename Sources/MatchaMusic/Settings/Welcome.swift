@@ -90,9 +90,10 @@ enum WelcomeScreen: Equatable {
 		if settings { stage.showLook() } else { stage.open() }
 	}
 
-	/// Opening the app again: the stage, or this window while the person is not through it.
+	/// Opening the app again, or a click on its Dock icon: the stage, or this window while the person is
+	/// not through it.
 	func reopen() {
-		if window == nil { openStage() } else { show() }
+		if window != nil { show() } else if !stage.comeBack() { openStage() }
 	}
 
 	func show() {

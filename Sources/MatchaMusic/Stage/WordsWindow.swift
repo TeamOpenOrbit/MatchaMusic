@@ -16,9 +16,9 @@ final class WordsWindow: NSWindow {
 
 	override var canBecomeKey: Bool { true }
 
-	// Space, F, C, Esc and the arrows do here what they do on the stage
+	// the keys do here what they do on the stage, but there are no buttons for Tab to go to
 	override func keyDown(with event: NSEvent) {
-		guard let stage, [49, 3, 8, 53, 123, 124].contains(event.keyCode) else { return super.keyDown(with: event) }
+		guard let stage, event.keyCode != 48 else { return super.keyDown(with: event) }
 		stage.keyDown(with: event)
 	}
 

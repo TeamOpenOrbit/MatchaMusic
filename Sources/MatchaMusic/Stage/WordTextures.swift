@@ -244,18 +244,20 @@ struct WordRaster: Sendable {
 		guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
 		texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: data, bytesPerRow: row)
 		// made here, because on the graphics processor these cost 80 MB for as long as words keep coming
-		var full = vImage_Buffer(data: data, height: UInt(height), width: UInt(width), rowBytes: row)
+		var picture = vImage_Buffer(data: data, height: UInt(height), width: UInt(width), rowBytes: row)
 		let channels = color ? 4 : 1
-		var room = [UInt8](repeating: 0, count: max(width / 2, 1) * max(height / 2, 1) * channels)
+		// each size is made from the one before, so they lie one after the other
+		var room = [UInt8](repeating: 0, count: (1..<texture.mipmapLevelCount).reduce(0) { $0 + max(width >> $1, 1) * max(height >> $1, 1) } * channels)
 		room.withUnsafeMutableBytes { room in
+			guard var next = room.baseAddress else { return }
 			for level in 1..<texture.mipmapLevelCount {
 				let (columns, rows) = (max(width >> level, 1), max(height >> level, 1))
-				var small = vImage_Buffer(data: room.baseAddress, height: UInt(rows), width: UInt(columns), rowBytes: columns * channels)
-				_ = color ? vImageScale_ARGB8888(&full, &small, nil, 0) : vImageScale_Planar8(&full, &small, nil, 0)
-				if let picture = small.data {
-					texture.replace(
-						region: MTLRegionMake2D(0, 0, columns, rows), mipmapLevel: level, withBytes: picture, bytesPerRow: small.rowBytes)
-				}
+				var half = vImage_Buffer(data: next, height: UInt(rows), width: UInt(columns), rowBytes: columns * channels)
+				_ = color ? vImageScale_ARGB8888(&picture, &half, nil, 0) : vImageScale_Planar8(&picture, &half, nil, 0)
+				texture.replace(
+					region: MTLRegionMake2D(0, 0, columns, rows), mipmapLevel: level, withBytes: next, bytesPerRow: half.rowBytes)
+				next += rows * half.rowBytes
+				picture = half
 			}
 		}
 		return texture

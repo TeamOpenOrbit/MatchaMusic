@@ -116,6 +116,13 @@ class StageWindow: NSWindow {
 		show(asked: true)
 	}
 
+	/// Brings the window forward as it is: a stage left with Esc stays left. False when there is none.
+	func comeBack() -> Bool {
+		guard let window, window.isVisible || window.isMiniaturized else { return false }
+		show(asked: true)
+		return true
+	}
+
 	/// The settings, beside the stage, which opens for them: what they change is seen on it.
 	/// `activating` is off for a look at the app that must not take the keyboard.
 	func showLook(_ section: LookSection? = nil, activating: Bool = true) {

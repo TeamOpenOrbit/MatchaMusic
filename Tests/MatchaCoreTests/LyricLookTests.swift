@@ -178,4 +178,6 @@ private func song(_ parts: [(Double, Double)]) -> [Word] {
 @Test func aBlankedWordStaysAWordOfItsOwn() {
 	let sung = sungWords(parseLrc("[00:01.00]**** the morning light\n[00:10.00]under **** skies"))
 	#expect(sung.map(\.text) == ["****", "the", "morning", "light", "under", "****", "skies"])
+	// one star alone marks a chorus and is not sung
+	#expect(sungWords(parseLrc("[00:01.00]* love you *\n[00:10.00]")).map(\.text) == ["love", "you *"])
 }

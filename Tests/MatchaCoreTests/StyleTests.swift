@@ -218,6 +218,21 @@ private func glances(at words: [Word]) -> [Double] {
 	}
 }
 
+/// Otherwise a long word that its box holds small jumps up in size once it is sung.
+@Test(arguments: areas, BoxShape.allCases) func aStackedWordStaysAsSmallAsItsBoxMadeIt(_ area: CGRect, _ shape: BoxShape) {
+	let reach = reach(shape, roundness: 1)
+	let measure = Stage(area: area, seed: 42, width: stage().width, reach: reach)
+	for words in songs + plainSongs {
+		let style = Stack(words, on: measure)
+		for time in settledTimes(of: words) {
+			for word in style.layout(at: time) where word.role == .word {
+				let wide = (measure.width(word.text) + 2 * reach(word.text).side) * word.height
+				#expect(wide <= Float(area.width) + 1e-4, "\(word.text) at \(time)")
+			}
+		}
+	}
+}
+
 @Test(arguments: areas) func thePlainBoxShrinksNothing(_ area: CGRect) {
 	for words in songs + plainSongs {
 		for make in styles {
@@ -225,8 +240,8 @@ private func glances(at words: [Word]) -> [Double] {
 			let boxed = make(words, Stage(area: area, seed: 42, width: stage().width, reach: reach(.plain, roundness: 1)))
 			for time in settledTimes(of: words) {
 				for (now, then) in zip(boxed.layout(at: time), bare.layout(at: time)) {
-					// only a word that fills a narrow area from side to side has to give up the width of its box
-					#expect(now.height >= (area == widescreen ? 0.97 : 0.9) * then.height, "\(now.text) at \(time)")
+					// only a word that fills the area from side to side has to give up the width of its box
+					#expect(now.height >= (area == widescreen ? 0.95 : 0.9) * then.height, "\(now.text) at \(time)")
 				}
 			}
 		}

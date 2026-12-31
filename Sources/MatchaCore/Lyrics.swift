@@ -347,8 +347,8 @@ public func sungWords(_ lines: [Line]) -> [Word] {
 		var row: Int?  // the item this line's next word may join
 		for word in wordsOf(line) {
 			for (i, piece) in cut(word.text, word.marks).enumerated() {
-				// a dash or dots only ever follow a word of their line; stars are a blanked-out word
-				let silent = !letterOrNumber.found(in: piece.text) && !piece.text.contains("*")
+				// a dash or dots only ever follow a word of their line; two stars or more are a blanked-out word
+				let silent = !letterOrNumber.found(in: piece.text) && !piece.text.contains("**")
 				if let row,
 					silent
 						|| (i == 0 && piece.start - sung[row].start < fast && sung[row].text.utf16.count + piece.text.utf16.count < 12)

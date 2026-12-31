@@ -87,16 +87,10 @@ public struct Stack: LyricStyle {
 			scale = min(scale, (width - 2 * abs(offsets[i])) / (song.groupWidth(i) * tall[n]))
 		}
 		if words.count == 1 { scale *= alone }
-		var top = Float(area.midY) - block * scale / 2
-		var heights = tall.map { $0 * scale }
-		// a sung word whose box would be wider than the whole area is smaller, alone in its row
-		heights[heights.count - 1] = min(heights[heights.count - 1], song.tallest(k, in: area))
-		// the block moves as little as it takes to keep the sung word's box in the area
-		let baseline = top + baselines[baselines.count - 1] * scale
-		top += max(0, Float(area.minY) - (baseline - (0.5 + box.above) * heights[heights.count - 1]))
-		top -= max(0, baseline + (box.below - 0.5) * heights[heights.count - 1] - Float(area.maxY))
+		let top = Float(area.midY) - block * scale / 2
 		return words.enumerated().map { n, i in
-			let height = heights[n]
+			// a word whose box would be wider than the whole area is smaller, and stays so once it is sung
+			let height = min(tall[n] * scale, song.tallest(i, in: area))
 			let middle = Float(area.midX) + offsets[i]
 			let x = i == k ? song.wordX(i, middle: middle, height: height, in: area) : song.wordX(i, middle: middle, height: height)
 			return [x, top + baselines[n] * scale - height / 2, height]

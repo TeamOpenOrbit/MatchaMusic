@@ -360,9 +360,18 @@ import MatchaCore
 		if window?.isKeyWindow == true { NSCursor.setHiddenUntilMouseMoves(true) }
 	}
 
-	func settle() {
-		// a button that has the keyboard stays visible
-		guard screen?.isStage == true, !(window?.firstResponder is StageButton) else { return }
+	func settle(lettingGo: Bool = false) {
+		guard screen?.isStage == true else { return }
+		// a button that has the keyboard stays visible, but not for hours after the last key
+		if window?.firstResponder is StageButton {
+			guard lettingGo else {
+				rest = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+					MainActor.assumeIsolated { self?.settle(lettingGo: !NSWorkspace.shared.isVoiceOverEnabled) }
+				}
+				return
+			}
+			window?.makeFirstResponder(nil)
+		}
 		isResting = true
 		NSAnimationContext.runAnimationGroup { context in
 			context.duration = 0.6

@@ -457,7 +457,7 @@ final class LookPanel: NSPanel {
 
 	private func fillGeneral(_ page: NSStackView) {
 		add(page, toggle("화면 켜 두기", \.keepAwake, spoken: "화면 켜 두기") { true })
-		add(page, note("음악이 재생되는 동안과 시계 장면에서 화면이 꺼지지 않습니다."))
+		add(page, note("음악이 재생되는 동안과 시계 장면이 보이는 동안 화면이 꺼지지 않습니다."))
 
 		let login = NSSwitch()
 		login.controlSize = .small
