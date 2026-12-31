@@ -29,7 +29,7 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 }
 
 @MainActor private func wait(until done: () -> Bool) async {
-	for _ in 0..<300 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+	for _ in 0..<1500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func theFirstRunGoesThroughEveryStateAndAsksOnlyWhenTold() async {

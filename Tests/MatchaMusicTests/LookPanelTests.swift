@@ -178,6 +178,21 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	}
 }
 
+@MainActor @Test func onlyAStyleWithABoxOffersItsSettings() {
+	let (panel, looks, _) = lookPanel("boxes")
+	panel.content.section = .words
+	func offers(_ name: String) -> Bool {
+		panel.content.refresh()
+		panel.content.layoutSubtreeIfNeeded()
+		return panel.content.stops.contains { spoken($0) == name }
+	}
+	#expect(offers("상자") && offers("아이콘"))
+	looks.change { $0.style = "constellation" }
+	#expect(!offers("상자") && offers("아이콘"))
+	looks.change { $0.style = nil }
+	#expect(offers("상자"))
+}
+
 @MainActor @Test func everythingGoesBackAfterAYes() throws {
 	let mac = FakeMac()
 	let (panel, looks, _) = lookPanel("reset", mac: mac)
