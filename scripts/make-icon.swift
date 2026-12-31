@@ -117,11 +117,11 @@ guard CommandLine.arguments.count == 2 else {
 let out = URL(fileURLWithPath: CommandLine.arguments[1])
 let set = FileManager.default.temporaryDirectory.appendingPathComponent("MatchaMusic-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
-defer { try? FileManager.default.removeItem(at: set) }
 for points in [16, 32, 128, 256, 512] {
 	try draw(points).write(to: set.appendingPathComponent("icon_\(points)x\(points).png"))
 	try draw(points * 2).write(to: set.appendingPathComponent("icon_\(points)x\(points)@2x.png"))
 }
 let iconutil = try Process.run(URL(fileURLWithPath: "/usr/bin/iconutil"), arguments: ["-c", "icns", "-o", out.path, set.path])
 iconutil.waitUntilExit()
+try FileManager.default.removeItem(at: set)
 exit(iconutil.terminationStatus)
