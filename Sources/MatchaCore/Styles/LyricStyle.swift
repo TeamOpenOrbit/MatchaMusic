@@ -31,10 +31,13 @@ public struct Stage: Sendable {
 	public let seed: UInt64
 	/// The width of a word drawn so that an h is 1 tall.
 	public let width: @Sendable (String) -> Float
+	/// Reduce motion: words change with a short crossfade and nothing travels.
+	public let still: Bool
 
-	public init(area: CGRect, seed: UInt64, width: @escaping @Sendable (String) -> Float) {
+	public init(area: CGRect, seed: UInt64, still: Bool = false, width: @escaping @Sendable (String) -> Float) {
 		self.area = area
 		self.seed = seed
+		self.still = still
 		self.width = width
 	}
 }
@@ -53,6 +56,7 @@ typealias Spot = SIMD3<Float>
 private let quietFade = 0.3
 private let boxFade = 0.08
 private let colorFade = 0.12
+private let stillFade = 0.15
 // shortcut: past this many words landing at once the oldest snap; raise it if real lyrics ever do that
 private let mostMoving = 8
 
@@ -80,10 +84,12 @@ struct Song: Sendable {
 	/// -1 when the icon stands left of its word, 1 when right.
 	let sides: [Float]
 	let gap: Float
+	let still: Bool
 
 	init(_ words: [Word], on stage: Stage, gap: Float) {
 		self.words = words
 		self.gap = gap
+		still = stage.still
 		var floor = 0
 		floors = words.indices.map { i in
 			if followsBreak(words, i) { floor = i }
@@ -127,8 +133,34 @@ struct Song: Sendable {
 		}
 		if shown <= 0 { return [] }
 		let floor = floors[k]
+		var placed: [Placed] = []
+		func place(_ j: Int, _ at: Spot, opacity: Float, box: Float, current: Float) {
+			placed.append(
+				Placed(
+					id: j, text: words[j].text, role: .word, center: [at.x, at.y], height: at.z, opacity: opacity,
+					box: box, current: current, bend: bend))
+			guard let icon = icons[j] else { return }
+			let x = at.x + sides[j] * (widths[j] + 2 * gap + 1) * at.z / 2
+			placed.append(
+				Placed(
+					id: j, text: icon, role: .icon, center: [x, at.y], height: at.z, opacity: opacity,
+					box: 0, current: 0, bend: bend))
+		}
+		if still {
+			// the arrangement before fades out where it was while the new one fades in
+			let turn = ramp(time - words[k].start, stillFade)
+			for (i, alpha) in [(k - 1, 1 - turn), (k, turn)] where i >= floor && alpha > 0 {
+				let spots = settled(i)
+				for (n, spot) in spots.enumerated() {
+					let j = i - spots.count + 1 + n
+					place(j, spot, opacity: shown * alpha, box: j == i ? 1 : 0, current: j == i ? 1 : 0)
+				}
+			}
+			return placed
+		}
 		var rest = k
-		while rest > floor, k - rest < mostMoving, time - words[rest].start < duration { rest -= 1 }
+		// the margin keeps a landed word exact: summing its steps would be off by the last bit
+		while rest > floor, k - rest < mostMoving, time - words[rest].start < duration - 1e-9 { rest -= 1 }
 		let steps = (rest...k).map(settled)
 		let eases = (rest...k).map { ease(time - words[$0].start) }
 		/// Where word j rests in the arrangement after word i, one of those words it is part of.
@@ -142,7 +174,6 @@ struct Song: Sendable {
 			return entry(spot(j, after: j), spot(j - 1, after: j - 1).y - spot(j - 1, after: j).y)
 		}
 
-		var placed: [Placed] = []
 		for j in max(floor, rest - rows + 1)...k {
 			var opacity = shown * ramp(time - words[j].start, fade)
 			if j + rows <= k { opacity *= 1 - ramp(time - words[j + rows].start, fade) }
@@ -152,17 +183,7 @@ struct Song: Sendable {
 				at += (key(j, i) - key(j, i - 1)) * eases[i - rest]
 			}
 			let since = j < k ? time - words[j + 1].start : 0
-			placed.append(
-				Placed(
-					id: j, text: words[j].text, role: .word, center: [at.x, at.y], height: at.z, opacity: opacity,
-					box: 1 - ramp(since, boxFade), current: 1 - ramp(since, colorFade), bend: bend))
-			if let icon = icons[j] {
-				let x = at.x + sides[j] * (widths[j] + 2 * gap + 1) * at.z / 2
-				placed.append(
-					Placed(
-						id: j, text: icon, role: .icon, center: [x, at.y], height: at.z, opacity: opacity,
-						box: 0, current: 0, bend: bend))
-			}
+			place(j, at, opacity: opacity, box: 1 - ramp(since, boxFade), current: 1 - ramp(since, colorFade))
 		}
 		return placed
 	}
