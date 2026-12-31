@@ -20,6 +20,11 @@ private final class SlowPlayer: Player {
 	func playlists() async -> [Playlist] { [] }
 	func send(_ command: Command) async {}
 
+	/// The song has been asked about.
+	func question(_ id: String) async {
+		while asked.withLock({ $0[id] == nil }) { await Task.yield() }
+	}
+
 	/// Waits for the question, then answers it.
 	func answer(_ id: String, _ data: Data?) async {
 		while true {
@@ -64,6 +69,7 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
 
 	light.update(.playing(track("A"), position: 0, readAt: .now))
+	await player.question("A")
 	light.update(.playing(track("B"), position: 0, readAt: .now))
 	await player.answer("B", cover([0.2, 0.2, 0.8]))
 	#expect(close(target(of: light), blue))
@@ -74,6 +80,30 @@ private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSa
 	await player.answer("C", nil)
 	#expect(close(target(of: light), titleColor("Song C")))
 	#expect(!close(red, blue))
+}
+
+/// Has no cover the first time it is asked, as a streaming song has none for a moment.
+private final class StreamingPlayer: Player {
+	let asks = Mutex(0)
+	let data: Data?
+	init(_ data: Data?) { self.data = data }
+	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
+	func start() async {}
+	func artwork(of id: String) async -> Data? { asks.withLock { $0 += 1; return $0 } == 1 ? nil : data }
+	func playlists() async -> [Playlist] { [] }
+	func send(_ command: Command) async {}
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aCoverThatComesLateStillColoursTheLight() async throws {
+	let data = try #require(cover([0.2, 0.2, 0.8]))
+	let blue = try #require(coverColor(data))
+	let light = EdgeLight(player: StreamingPlayer(data), defaults: scratchSuite("lateCover"))
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	// asked again after 3 s; news of the same song in between asks for nothing of its own
+	light.update(.paused(track("A"), at: 1))
+	for _ in 0..<1500 where !close(target(of: light), blue) { try? await Task.sleep(for: .milliseconds(10)) }
+	let seen = target(of: light)
+	#expect(close(seen, blue), "light \(seen), cover \(blue), title \(titleColor("Song A"))")
 }
 
 @MainActor @Test func theLightFollowsThePlayer() {

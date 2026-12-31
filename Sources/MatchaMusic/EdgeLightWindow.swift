@@ -40,6 +40,7 @@ import QuartzCore
 	@ObservationIgnored private var unseen: Set<Unseen> = []
 	@ObservationIgnored private var playback: Playback?
 	@ObservationIgnored private var trackID: String?
+	@ObservationIgnored private var coverTask: Task<Void, Never>?
 	/// The colours of the cover, the strongest first.
 	@ObservationIgnored private var album = [EdgeLight.matcha]
 	// the band starts out over the top of the screen
@@ -106,12 +107,14 @@ import QuartzCore
 		playback = state
 		if let track = state.track, track.id != trackID {
 			trackID = track.id
-			Task {
-				let data = try? await player.artwork(of: track.id)
-				// a reply that comes after the song has changed colours nothing
-				guard trackID == track.id else { return }
-				album = data.flatMap(coverColors) ?? titleColors(track.title)
-				apply()
+			coverTask?.cancel()
+			coverTask = Task { [weak self, player] in
+				await askForCover(of: track.id, from: player) { data in
+					// a reply that comes after the song has changed colours nothing
+					guard let self, self.trackID == track.id else { return }
+					self.album = data.flatMap(coverColors) ?? titleColors(track.title)
+					self.apply()
+				}
 			}
 		}
 		apply()

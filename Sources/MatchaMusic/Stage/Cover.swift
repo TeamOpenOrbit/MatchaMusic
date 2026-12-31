@@ -64,6 +64,18 @@ struct Cover: Sendable {
 	}
 }
 
+/// Asks for the cover of a song until there is one: a streaming song's can arrive late. Every reply is
+/// handed on, one without a picture too. Cancel the task when the song is over.
+@MainActor func askForCover(of id: String, from player: any Player, reply: @MainActor (Data?) async -> Void) async {
+	for wait in [0, 3, 10] {
+		try? await Task.sleep(for: .seconds(wait))
+		if Task.isCancelled { return }
+		let data = try? await player.artwork(of: id)
+		await reply(data)
+		if data != nil { return }
+	}
+}
+
 private func bitmap(_ side: Int) -> CGContext? {
 	CGColorSpace(name: CGColorSpace.sRGB).flatMap {
 		CGContext(
