@@ -148,18 +148,10 @@ final class LookPanel: NSPanel {
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(optionsChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
-		follow()
+		keepShowing { [weak self] in self?.refresh() }
 	}
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-	private func follow() {
-		withObservationTracking {
-			refresh()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
-	}
 
 	func refresh() {
 		for refresher in refreshers { refresher() }

@@ -41,18 +41,10 @@ final class WordsWindow: NSWindow {
 		layer?.backgroundColor = .black
 		lyrics.wantsLayer = true
 		addSubview(lyrics)
-		follow()
+		keepShowing { [weak self] in self?.render() }
 	}
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-	private func follow() {
-		withObservationTracking {
-			render()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
-	}
 
 	override func layout() {
 		super.layout()

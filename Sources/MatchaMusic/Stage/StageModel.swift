@@ -11,6 +11,15 @@ enum Lyrics: Equatable {
 	case none, failed
 }
 
+/// Runs `show` now, and again after anything it read has changed.
+@MainActor func keepShowing(_ show: @escaping @MainActor @Sendable () -> Void) {
+	withObservationTracking {
+		show()
+	} onChange: {
+		Task { @MainActor in keepShowing(show) }
+	}
+}
+
 /// What the stage window shows: the player's reports and the person's actions, and what was fetched
 /// for the song.
 @MainActor @Observable final class StageModel {

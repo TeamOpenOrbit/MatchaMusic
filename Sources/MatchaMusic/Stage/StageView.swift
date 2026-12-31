@@ -63,18 +63,10 @@ import MatchaCore
 		}
 		addTrackingArea(
 			NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
-		follow()
+		keepShowing { [weak self] in self?.render() }
 	}
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-	private func follow() {
-		withObservationTracking {
-			render()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
-	}
 
 	override func layout() {
 		super.layout()

@@ -94,7 +94,7 @@ class StageWindow: NSWindow {
 		isStarted = true
 		looks.followOutput()
 		model.follow()
-		follow()
+		keepShowing { [weak self] in self?.apply() }
 		NotificationCenter.default.addObserver(
 			self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
 		NSWorkspace.shared.notificationCenter.addObserver(
@@ -161,14 +161,6 @@ class StageWindow: NSWindow {
 	/// the focus by itself; it also stays behind their window unless they are in Music or have stopped typing.
 	static func comesForward(frontmost: String?, secondsSinceKey: Double) -> Bool {
 		frontmost == MusicApp.bundleID || secondsSinceKey >= 5
-	}
-
-	private func follow() {
-		withObservationTracking {
-			apply()
-		} onChange: { [weak self] in
-			Task { @MainActor in self?.follow() }
-		}
 	}
 
 	private func apply() {
