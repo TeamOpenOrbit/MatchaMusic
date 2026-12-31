@@ -75,6 +75,38 @@ public struct StageState: Equatable, Sendable {
 	}
 }
 
+/// What the stage window is doing, as far as the display and the other displays care.
+public struct WindowState: Equatable, Sendable {
+	public var isVisible, isMiniaturized, isHidden, canBeSeen: Bool
+
+	public init(isVisible: Bool, isMiniaturized: Bool = false, isHidden: Bool = false, canBeSeen: Bool = true) {
+		self.isVisible = isVisible
+		self.isMiniaturized = isMiniaturized
+		self.isHidden = isHidden
+		self.canBeSeen = canBeSeen
+	}
+
+	/// Open, not in the Dock and not hidden with the app; other windows may still cover all of it.
+	public var isUp: Bool { isVisible && !isMiniaturized && !isHidden }
+}
+
+extension StageState {
+	/// Whether to hold the display on. `allowed` is the person's setting.
+	public func holdsDisplay(window: WindowState, allowed: Bool, isLocked: Bool) -> Bool {
+		isWatched && allowed && !isLocked && window.isUp
+	}
+
+	/// Where the words stand: on the stage's own display, `home`, and on which others, which get a
+	/// window of their own. `choice` is the person's; with none that is connected, `home` it is.
+	public func wordDisplays(
+		choice: [String]?, connected: [String], home: String?, window: WindowState
+	) -> (isOnStage: Bool, others: [String]) {
+		let wanted = chosenScreens(choice, of: connected, automatic: home.map { [$0] } ?? [])
+		// a clock without music has no words for another display to show
+		return (home.map(wanted.contains) ?? true, isOpen && window.isUp ? wanted.filter { $0 != home } : [])
+	}
+}
+
 /// Seconds before the first word that the cover starts to step aside; the move takes as long.
 public let stageMove = 0.6
 

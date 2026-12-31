@@ -175,3 +175,77 @@ private func pieces(_ layout: StageLayout, _ screen: StageScreen) -> [String: CG
 	let tall = StageLayout(.lyrics, size: CGSize(width: 1080, height: 1920))
 	#expect(tall.cover.maxY <= tall.lyrics.minY, "on a display on its side the words go under the cover")
 }
+
+// MARK: - the display and the other displays
+
+/// A song on the stage, a paused one, the start screen, and the clock with and without music.
+private enum Scene: CaseIterable {
+	case playing, paused, start, clock, clockWithMusic
+
+	var state: StageState {
+		var state = StageState()
+		switch self {
+		case .playing: state.update(.playing(track("A"), position: 0, readAt: .now))
+		case .paused:
+			state.update(.playing(track("A"), position: 0, readAt: .now))
+			state.update(.paused(track("A"), at: 1))
+		case .start:
+			state.update(.playing(track("A"), position: 0, readAt: .now))
+			state.leave()
+		case .clock:
+			state.update(.stopped)
+			state.toggleClock()
+		case .clockWithMusic:
+			state.update(.playing(track("A"), position: 0, readAt: .now))
+			state.toggleClock()
+		}
+		return state
+	}
+}
+
+private let up = WindowState(isVisible: true)
+private let covered = WindowState(isVisible: true, canBeSeen: false)
+private let gone: [WindowState] = [
+	WindowState(isVisible: false), WindowState(isVisible: true, isMiniaturized: true), WindowState(isVisible: true, isHidden: true),
+]
+
+@Test func theDisplayIsHeldForWhatThereIsToSee() {
+	func holds(_ scene: Scene, _ window: WindowState, allowed: Bool = true, isLocked: Bool = false) -> Bool {
+		scene.state.holdsDisplay(window: window, allowed: allowed, isLocked: isLocked)
+	}
+	// a song on the stage, however much of the window is covered; the clock only while some of it can be seen
+	for (scene, seen, hidden) in [
+		(Scene.playing, true, true), (.paused, false, false), (.start, false, false), (.clock, true, true),
+		(.clockWithMusic, true, true),
+	] {
+		#expect(holds(scene, up) == seen, "\(scene)")
+		#expect(holds(scene, covered) == hidden, "\(scene) covered or on another Space")
+	}
+	for scene in Scene.allCases {
+		for window in gone { #expect(!holds(scene, window), "\(scene) \(window)") }
+		#expect(!holds(scene, up, allowed: false), "\(scene) with the setting off")
+		#expect(!holds(scene, up, isLocked: true), "\(scene) behind the lock screen")
+	}
+}
+
+@Test func theWordsGoToTheChosenDisplays() {
+	func displays(
+		_ scene: Scene, _ choice: [String]?, window: WindowState = up, connected: [String] = ["main", "side"]
+	) -> [String] {
+		let found = scene.state.wordDisplays(choice: choice, connected: connected, home: "main", window: window)
+		return (found.isOnStage ? ["stage"] : []) + found.others
+	}
+	#expect(displays(.playing, nil) == ["stage"])
+	#expect(displays(.playing, ["main", "side"]) == ["stage", "side"])
+	#expect(displays(.playing, ["side"]) == ["side"])
+	#expect(displays(.playing, ["unplugged"]) == ["stage"])
+	#expect(displays(.playing, ["side"], connected: ["main"]) == ["stage"])
+	for scene in [Scene.paused, .clockWithMusic] {
+		#expect(displays(scene, ["side"]) == ["side"], "\(scene)")
+	}
+	for scene in [Scene.start, .clock] {
+		#expect(displays(scene, ["main", "side"]) == ["stage"], "\(scene) has no words to show elsewhere")
+	}
+	for window in gone { #expect(displays(.playing, ["main", "side"], window: window) == ["stage"], "\(window)") }
+	#expect(displays(.playing, ["main", "side"], window: covered) == ["stage", "side"])
+}

@@ -181,13 +181,10 @@ class StageWindow: NSWindow {
 	/// their own while the stage shows a song. Esc there leaves the stage, which takes them away.
 	private func arrangeScreens() {
 		let screens = NSScreen.screens
-		let choice = looks.look.lyricScreens
 		let home = window?.screen?.id ?? screens.first?.id
-		let wanted = chosenScreens(choice, of: screens.map(\.id), automatic: home.map { [$0] } ?? [])
-		window?.stage.isWordless = home.map { !wanted.contains($0) } ?? false
-		// a clock without music has no words for another display to show
-		let hasStage = model.screen.isStage && model.state.isOpen
-		let elsewhere = hasStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
+		let (isOnStage, elsewhere) = model.state.wordDisplays(
+			choice: looks.look.lyricScreens, connected: screens.map(\.id), home: home, window: windowState())
+		window?.stage.isWordless = !isOnStage
 		for (id, other) in others where !elsewhere.contains(id) {
 			other.close()
 			others[id] = nil
@@ -243,11 +240,17 @@ class StageWindow: NSWindow {
 		return made
 	}
 
+	/// `closing` is for the moment before AppKit says so itself.
+	private func windowState(closing: Bool = false) -> WindowState {
+		WindowState(
+			isVisible: window?.isVisible == true && !isDismissed && !closing, isMiniaturized: window?.isMiniaturized == true,
+			isHidden: NSApp.isHidden, canBeSeen: window?.occlusionState.contains(.visible) == true)
+	}
+
 	private func keepAwake(closing: Bool = false) {
 		// this holds off idle sleep only: closing the lid still puts the Mac to sleep
-		let wanted =
-			model.state.isWatched && looks.look.keepAwake ?? true && !isLocked && !closing && !NSApp.isHidden
-			&& window?.isVisible == true && window?.isMiniaturized != true
+		let wanted = model.state.holdsDisplay(
+			window: windowState(closing: closing), allowed: looks.look.keepAwake ?? true, isLocked: isLocked)
 		if wanted, awake == nil {
 			awake = ProcessInfo.processInfo.beginActivity(
 				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대나 시계를 보여 주는 중")
