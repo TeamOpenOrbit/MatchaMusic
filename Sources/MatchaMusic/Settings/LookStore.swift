@@ -13,7 +13,8 @@ struct OutputDevice: Equatable, Sendable {
 	private(set) var output: OutputDevice?
 
 	@ObservationIgnored private let defaults: UserDefaults
-	@ObservationIgnored private var listeners: [(Look) -> Void] = []
+	/// Told at once of every change, which observation would do only later.
+	@ObservationIgnored var onChange: () -> Void = {}
 
 	init(defaults: UserDefaults = .standard, output: OutputDevice? = nil) {
 		self.defaults = defaults
@@ -29,11 +30,8 @@ struct OutputDevice: Equatable, Sendable {
 		guard new != old else { return }
 		look = new
 		new.save(to: defaults)
-		listeners.forEach { $0(old) }
+		onChange()
 	}
-
-	/// Told at once, with the look as it was before.
-	func onChange(_ listener: @escaping (Look) -> Void) { listeners.append(listener) }
 
 	/// Keeps `output` up with the system's choice.
 	func followOutput() {

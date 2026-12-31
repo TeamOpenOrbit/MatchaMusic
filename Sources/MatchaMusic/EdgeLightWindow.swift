@@ -59,7 +59,7 @@ import QuartzCore
 		mayListen = defaults.bool(forKey: Self.listenKey)
 		self.looks = looks ?? LookStore(defaults: defaults)
 		super.init()
-		self.looks.onChange { [weak self] _ in self?.lookChanged() }
+		self.looks.onChange = { [weak self] in self?.lookChanged() }
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
