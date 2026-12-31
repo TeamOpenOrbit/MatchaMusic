@@ -51,7 +51,6 @@ enum Lyrics: Equatable {
 
 	func follow() {
 		let states = player.playback
-		Task { await player.start() }
 		Task { [weak self] in
 			for await playback in states { self?.update(playback) }
 		}

@@ -69,7 +69,6 @@ actor DemoPlayer: Player {
 	/// Where the song was at `since`.
 	private var position = 0.0
 	private var since = ContinuousClock.now
-	private var started = false
 	private var current: Playback?
 	private var subscribers: [AsyncStream<Playback>.Continuation] = []
 	private var songEnd: Task<Void, Never>?
@@ -79,8 +78,6 @@ actor DemoPlayer: Player {
 	}
 
 	func start() {
-		guard !started else { return }
-		started = true
 		since = .now
 		publish()
 	}

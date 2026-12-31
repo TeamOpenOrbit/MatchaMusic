@@ -9,10 +9,15 @@ import Testing
 /// Music as the first-run window meets it: it answers when the test says so.
 private final class AskedPlayer: Player {
 	let starts = Mutex(0)
+	/// How many asked to hear what plays.
+	let followers = Mutex(0)
 	let sent = Mutex([Command]())
 	private let stream = AsyncStream.makeStream(of: Playback.self)
 
-	var playback: AsyncStream<Playback> { stream.stream }
+	var playback: AsyncStream<Playback> {
+		followers.withLock { $0 += 1 }
+		return stream.stream
+	}
 	func start() async { starts.withLock { $0 += 1 } }
 	func artwork(of id: String) async -> Data? { nil }
 	func playlists() async -> [Playlist] { [] }
@@ -91,10 +96,26 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 
 	model.connect()
 	await wait { player.starts.withLock { $0 } == 1 }
+	#expect(player.followers.withLock { $0 } == 1)
 	welcome.windowWillClose(Notification(name: NSWindow.willCloseNotification))
-	// the stage asks too once it follows the player
-	await wait { player.starts.withLock { $0 } == 2 }
-	#expect(player.starts.withLock { $0 } == 2)
+	// the stage follows the player without starting it again
+	try? await Task.sleep(for: .milliseconds(50))
+	#expect(player.followers.withLock { $0 } == 2 && player.starts.withLock { $0 } == 1)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLaterLaunchStartsThePlayerOnce() async {
+	let player = AskedPlayer()
+	let defaults = scratch("later")
+	defaults.set(true, forKey: WelcomeModel.key)
+	let light = EdgeLight(player: player, defaults: defaults)
+	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: false, defaults: defaults)
+	let stage = StageController(model: StageModel(player: player, lyrics: { _ in nil }), light: light)
+	// nothing plays, so no window comes up
+	Welcome(model: model, light: light, stage: stage).start()
+	await wait { player.starts.withLock { $0 } > 0 }
+	try? await Task.sleep(for: .milliseconds(50))
+	// the menu, the light and the stage
+	#expect(player.followers.withLock { $0 } == 3 && player.starts.withLock { $0 } == 1)
 }
 
 // the demo shares the app's settings: walking through it there is not having seen it
