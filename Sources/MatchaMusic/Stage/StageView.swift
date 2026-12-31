@@ -9,6 +9,7 @@ import MatchaCore
 	let model: StageModel
 	private let light: EdgeLight
 	let art = ArtworkView()
+	private(set) lazy var dust = CoverDust(art: art)
 	let clock = ClockView()
 	let lyrics = LyricArea()
 	private let mark = NSImageView()
@@ -51,7 +52,7 @@ import MatchaCore
 		hint.font = .systemFont(ofSize: 15, weight: .semibold)
 		hint.alphaValue = 0
 		clock.alphaValue = 0
-		for view in [art, clock, lyrics, mark, title, artist, hint] { addSubview(view) }
+		for view in [art, dust, clock, lyrics, mark, title, artist, hint] { addSubview(view) }
 		for control in Control.allCases {
 			let button = StageButton(control)
 			button.target = self
@@ -118,6 +119,7 @@ import MatchaCore
 		if entersOrLeaves { art.arrive(over: 0.3, scaled: !reduceMotion) }
 		// the clock holds the cover where it is, so that it does not jump while it fades
 		art.drift(next.isStage && next != .clock && isPlaying, allowed: next.isStage && !reduceMotion)
+		showDust(next, cover: cover, layout: layout, playback: playback, offset: offset)
 		showClock(next, layout: layout, changed: isClockChange && !resized)
 
 		showTexts(next, playback: playback, layout: layout)
@@ -146,6 +148,13 @@ import MatchaCore
 				view.layer?.add(appear, forKey: "appear")
 			}
 		}
+	}
+
+	private func showDust(_ screen: StageScreen, cover: Cover?, layout: StageLayout, playback: Playback?, offset: Double) {
+		guard screen == .art, !reduceMotion, let cover, !layout.cover.isNull, case .words(let words) = model.lyrics, let playback,
+			let track = playback.track
+		else { return dust.rest() }
+		dust.show(cover, card: layout.cover, radius: layout.coverRadius, words: words, duration: track.duration, playback: playback, offset: offset)
 	}
 
 	private func showClock(_ screen: StageScreen, layout: StageLayout, changed: Bool) {
@@ -318,6 +327,7 @@ import MatchaCore
 	private func dim() {
 		let level: CGFloat = model.state.isDimmed ? 0.6 : 1
 		art.alphaValue = level
+		dust.alphaValue = level
 		lyrics.alphaValue = level
 		let gone = isResting && screen?.isStage == true
 		title.alphaValue = gone ? 0 : level

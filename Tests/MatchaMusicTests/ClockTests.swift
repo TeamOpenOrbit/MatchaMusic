@@ -70,6 +70,40 @@ private let track = DemoPlayer.songs[0].track
 	#expect(model.screen == .start)
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func theCoverIsDustOnlyInABreakAndAPauseOrASeekKeepsItRight() async throws {
+	let (_, view, model) = try await stage(at: 10)
+	#expect(model.screen == .lyrics && view.dust.isHidden && view.dust.amount == 0 && view.art.dissolved == 0)
+
+	model.update(.playing(track, position: 24, readAt: .now))
+	view.render()
+	#expect(model.screen == .art && !view.dust.isHidden && view.dust.amount == 1 && view.art.dissolved == 1)
+	await Task.yield()
+
+	model.update(.paused(track, at: 24))
+	view.render()
+	#expect(view.dust.amount == 1 && !view.dust.isAwake && view.dust.sleepsFor == nil, "a pause holds the dust")
+	#expect(view.dust.alphaValue == 0.6)
+
+	model.update(.paused(track, at: 10))
+	view.render()
+	#expect(view.dust.isHidden && view.art.dissolved == 0, "a seek out of the break gives the cover back")
+
+	// the cover has just taken the stage and the dust is not due: nothing is drawn until then
+	model.update(.playing(track, position: 19.25, readAt: .now))
+	view.render()
+	let wait = try #require(view.dust.sleepsFor)
+	#expect(view.dust.isHidden && !view.dust.isAwake && wait > 0.1 && wait < 0.5)
+
+	model.update(.playing(track, position: 24, readAt: .now))
+	view.reduceMotion = true
+	#expect(view.dust.isHidden && view.art.dissolved == 0, "not with reduce motion")
+	view.reduceMotion = false
+	#expect(view.dust.amount == 1)
+	model.toggleClock()
+	view.render()
+	#expect(view.dust.isHidden && view.art.dissolved == 0, "the clock has no cover")
+}
+
 @MainActor @Test func theDigitsChangeWithTheMinute() {
 	let clock = ClockView()
 	var now = Date(timeIntervalSince1970: 1_798_720_860)

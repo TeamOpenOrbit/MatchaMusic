@@ -295,6 +295,11 @@ private let demo = DemoPlayer.songs[0].track
 	try save(image, "words-alone")
 }
 
+private func run(_ commands: MTLCommandBuffer) {
+	commands.commit()
+	commands.waitUntilCompleted()
+}
+
 /// Tiles of the same size, left to right and top to bottom.
 @MainActor private func strip(_ images: [CGImage], columns: Int, _ name: String) throws {
 	let (w, h) = (images[0].width, images[0].height)
@@ -313,7 +318,7 @@ private let demo = DemoPlayer.songs[0].track
 	try save(NSBitmapImageRep(cgImage: image), name)
 }
 
-/// The clock scene in four shapes and the change of a minute:
+/// The clock scene in four shapes, the change of a minute, and the cover turning to dust and back:
 ///   MATCHA_PICTURES=<folder> swift test --filter clockPictures
 @MainActor @Test(.enabled(if: folder != nil)) func clockPictures() async throws {
 	try FileManager.default.createDirectory(atPath: folder!, withIntermediateDirectories: true)
@@ -352,4 +357,47 @@ private let demo = DemoPlayer.songs[0].track
 		clock.isRunning = false
 	}
 
+	// the first demo song is quiet from 18 s to 29 s
+	let song = DemoPlayer.songs[0]
+	let renderer = try #require(DustRenderer())
+	let textures = try #require(LyricRenderer())
+	for (name, size) in [("dust", NSSize(width: 960, height: 600)), ("dust-large", NSSize(width: 1600, height: 1000))] {
+		let player = FakePlayer(covers: [song.track.id: try #require(DemoPlayer.cover(of: song))])
+		let model = StageModel(player: player, lyrics: { DemoPlayer.lines(for: $0) })
+		let view = StageView(model: model, light: EdgeLight(player: player, looks: looks))
+		let window = StageWindow(stage: view, frame: NSRect(origin: .zero, size: size))
+		window.setContentSize(size)
+		view.frame = NSRect(origin: .zero, size: size)
+		model.isShown = true
+		model.update(.playing(song.track, position: 24, readAt: .now))
+		await wait { model.cover != nil && model.lyrics != .loading }
+		let times = name == "dust" ? [19.4, 20.0, 20.4, 21.0, 21.8, 24, 27.0, 27.6, 28.1, 28.6] : [24.0]
+		var frames: [CGImage] = []
+		for time in times {
+			model.update(.playing(song.track, position: time - lyricLead, readAt: .now))
+			view.reduceMotion = false
+			view.render()
+			// the pictures are of the pieces at rest
+			view.art.layer?.sublayers?.forEach { $0.removeAllAnimations() }
+			let image = try bitmap(of: view, ground: .black)
+			if view.dust.amount > 0 {
+				let side = Int(view.dust.bounds.width * 2)
+				let texture = try target(CGSize(width: side, height: side), textures)
+				let commands = try #require(renderer.queue.makeCommandBuffer())
+				view.dust.draw(into: texture, with: commands)
+				run(commands)
+				var pixels = [UInt8](repeating: 0, count: side * side * 4)
+				texture.getBytes(&pixels, bytesPerRow: side * 4, from: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0)
+				var frame = view.dust.frame
+				frame.origin.y = size.height - frame.maxY
+				NSGraphicsContext.saveGraphicsState()
+				NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+				try composite(pixels, width: side, height: side, at: frame, into: image)
+				NSGraphicsContext.restoreGraphicsState()
+			}
+			frames.append(try #require(image.cgImage))
+			await Task.yield()
+		}
+		if frames.count == 1 { try save(NSBitmapImageRep(cgImage: frames[0]), name) } else { try strip(frames, columns: 2, name) }
+	}
 }

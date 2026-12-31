@@ -58,6 +58,36 @@ private func playing(_ id: String) -> Playback { .playing(song(id), position: 0,
 	#expect(clockDay(evening, timeZone: seoul) == "12월 31일 목요일")
 }
 
+private func word(_ start: Double, _ end: Double) -> Word { Word(text: "la", start: start, end: end) }
+
+@Test func dustComesOnlyInLongBreaks() {
+	// an intro of 8 s, a rest of 4 s, a break of 10 s and an outro
+	let words = [word(8, 10), word(14, 20), word(30, 31)]
+	func span(_ time: Double) -> ClosedRange<Double>? { dustSpan(words, at: time, duration: 60) }
+	#expect(span(1) == 0.6...7.4)
+	#expect(span(9) == nil && span(12) == nil && span(30.5) == nil)
+	#expect(span(20) == 21.8...29.4 && span(29.9) == 21.8...29.4)
+	let outro = span(40)
+	#expect(abs((outro?.lowerBound ?? 0) - 32.8) < 1e-9 && outro?.upperBound == 59.4, "what follows the last word ends with the song")
+	#expect(span(61) == nil)
+	#expect(dustSpan([], at: 5, duration: 60) == nil, "no timed words, no breaks")
+}
+
+@Test func theDustGoesAndComesBackSmoothly() {
+	let span = 21.8...29.4
+	#expect(dustAt(20, in: span) == 0 && dustAt(21.8, in: span) == 0 && dustAt(29.4, in: span) == 0 && dustAt(29.9, in: span) == 0)
+	#expect(dustAt(24, in: span) == 1)
+	var last = 0.0
+	for step in 0...900 {
+		let amount = dustAt(21 + Double(step) / 100, in: span)
+		#expect(amount >= 0 && amount <= 1 && abs(amount - last) < 0.02)
+		last = amount
+	}
+	// too short to get all the way apart, and still whole at both ends
+	let short = 0.0...2.6
+	#expect(dustAt(1.5, in: short) < 1 && dustAt(2.6, in: short) == 0)
+}
+
 @Test(arguments: [(1728, 1117), (1920, 1080), (2560, 1080), (1080, 1920), (800, 560)]) func nothingOverlapsInTheClockScene(
 	width: Int, height: Int
 ) {
