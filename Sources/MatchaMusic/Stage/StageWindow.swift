@@ -36,6 +36,7 @@ class StageWindow: NSWindow {
 		case 48: stage.focusButton(backwards: event.modifierFlags.contains(.shift))
 		case 49: if !event.isARepeat { stage.playOrPause() }
 		case 3: if !event.isARepeat { toggleFullScreen(nil) }
+		case 8: if !event.isARepeat { stage.model.toggleClock() }
 		case 53: escape()
 		case 123, 124: stage.nudge(by: event.keyCode == 124 ? 1 : -1, onDevice: event.modifierFlags.contains(.shift))
 		default: super.keyDown(with: event)
@@ -63,7 +64,7 @@ class StageWindow: NSWindow {
 }
 
 /// Opens the stage window, keeps the app where it can be found while it is open, and keeps the
-/// display awake while music plays on it.
+/// display awake while music plays on it or it is a clock.
 @MainActor final class StageController: NSObject, NSWindowDelegate {
 	let model: StageModel
 	private let light: EdgeLight
@@ -77,6 +78,8 @@ class StageWindow: NSWindow {
 	private var isDismissed = false
 	private var isStarted = false
 	private var awake: (any NSObjectProtocol)?
+	/// The Mac's own lock screen covers the stage.
+	private var isLocked = false
 
 	init(model: StageModel, light: EdgeLight) {
 		self.model = model
@@ -97,6 +100,10 @@ class StageWindow: NSWindow {
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(systemChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
 			object: nil)
+		for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+			DistributedNotificationCenter.default().addObserver(
+				self, selector: #selector(lockChanged), name: .init(name), object: nil, suspensionBehavior: .deliverImmediately)
+		}
 		for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
 			NotificationCenter.default.addObserver(self, selector: #selector(hiddenChanged), name: name, object: nil)
 		}
@@ -114,7 +121,7 @@ class StageWindow: NSWindow {
 	func showLook(_ section: LookSection? = nil, activating: Bool = true) {
 		if activating { open() } else { show(asked: false) }
 		guard let window else { return }
-		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates)
+		let panel = panel ?? LookPanel(looks: looks, model: model, updates: updates, light: light)
 		self.panel = panel
 		if let section { panel.content.section = section }
 		if !panel.isVisible {
@@ -138,7 +145,7 @@ class StageWindow: NSWindow {
 		var words: CGRect?
 		if stage.model.screen.isStage {
 			// where the words go when the song is sung, whether or not it is being sung now
-			let area = StageLayout(.lyrics, size: stage.bounds.size).lyrics
+			let area = StageLayout(stage.model.screen == .clock ? .clock : .lyrics, size: stage.bounds.size).lyrics
 			words = window.convertToScreen(stage.convert(area, to: nil))
 		}
 		panel.setFrame(StageLayout.panel(panel.frame.size, beside: window.frame, on: screen.visibleFrame, words: words), display: true)
@@ -178,7 +185,9 @@ class StageWindow: NSWindow {
 		let home = window?.screen?.id ?? screens.first?.id
 		let wanted = chosenScreens(choice, of: screens.map(\.id), automatic: home.map { [$0] } ?? [])
 		window?.stage.isWordless = home.map { !wanted.contains($0) } ?? false
-		let elsewhere = model.screen.isStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
+		// a clock without music has no words for another display to show
+		let hasStage = model.screen.isStage && model.state.isOpen
+		let elsewhere = hasStage && window?.isVisible == true && !isDismissed ? wanted.filter { $0 != home } : []
 		for (id, other) in others where !elsewhere.contains(id) {
 			other.close()
 			others[id] = nil
@@ -235,16 +244,22 @@ class StageWindow: NSWindow {
 	}
 
 	private func keepAwake(closing: Bool = false) {
-		let playing = if case .playing = model.state.playback { true } else { false }
+		// this holds off idle sleep only: closing the lid still puts the Mac to sleep
 		let wanted =
-			playing && looks.look.keepAwake ?? true && model.state.isOpen && !closing && !NSApp.isHidden && window?.isVisible == true
+			model.state.isWatched && looks.look.keepAwake ?? true && !isLocked && !closing && !NSApp.isHidden
+			&& window?.isVisible == true && window?.isMiniaturized != true
 		if wanted, awake == nil {
 			awake = ProcessInfo.processInfo.beginActivity(
-				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대에서 음악 재생 중")
+				options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "무대나 시계를 보여 주는 중")
 		} else if !wanted, let awake {
 			ProcessInfo.processInfo.endActivity(awake)
 			self.awake = nil
 		}
+	}
+
+	@objc private func lockChanged(_ notification: Notification) {
+		isLocked = notification.name.rawValue == "com.apple.screenIsLocked"
+		keepAwake()
 	}
 
 	func windowWillClose(_ notification: Notification) {

@@ -46,6 +46,9 @@ enum Lyrics: Equatable {
 
 	var screen: StageScreen { state.screen(art: isArt) }
 
+	/// The words are to be seen: on the stage, or in the clock scene while somebody sings.
+	var isSinging: Bool { screen == .lyrics || screen == .clock && !isArt }
+
 	func follow() {
 		let states = player.playback
 		Task { await player.start() }
@@ -68,6 +71,12 @@ enum Lyrics: Equatable {
 
 	func leave() {
 		state.leave()
+		arrange()
+	}
+
+	func toggleClock() {
+		state.toggleClock()
+		fetch()
 		arrange()
 	}
 

@@ -13,6 +13,18 @@ import MatchaCore
 	private let picture = CALayer()
 	private var shown: (image: CGImage, backdrop: CGImage)?
 	private var isDrifting = false
+	/// How opaque the card and its shadow are while whole.
+	private var card: (clip: Float, drop: Float) = (0, 0)
+	/// How much of the card has gone to dust.
+	var dissolved: Float = 0 {
+		didSet {
+			guard dissolved != oldValue else { return }
+			CATransaction.begin()
+			CATransaction.setDisableActions(true)
+			fadeCard()
+			CATransaction.commit()
+		}
+	}
 
 	override var isFlipped: Bool { true }
 
@@ -44,8 +56,21 @@ import MatchaCore
 
 	override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-	/// `duration` is how long the pieces take to move to their new places.
-	func show(_ cover: Cover?, layout: StageLayout, screen: StageScreen, over duration: Double) {
+	private func fadeCard() {
+		clip.opacity = card.clip * (1 - dissolved)
+		drop.opacity = card.drop * (1 - dissolved)
+	}
+
+	/// The scale and the shift of the drifting picture as it is seen now, the shift in widths of the card.
+	var drifted: (scale: Float, shift: SIMD2<Float>) {
+		let seen = (picture.presentation() ?? picture).transform
+		let side = max(picture.bounds.width, 1)
+		return (Float(seen.m11), SIMD2(Float(seen.m41 / side), Float(seen.m42 / side)))
+	}
+
+	/// `duration` is how long the pieces take to move to their new places. With `shrinks`, the card
+	/// draws back a little as the clock takes over.
+	func show(_ cover: Cover?, layout: StageLayout, screen: StageScreen, over duration: Double, shrinks: Bool = false) {
 		CATransaction.begin()
 		CATransaction.setAnimationDuration(duration)
 		CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.4, 0, 0.15, 1))
@@ -70,19 +95,27 @@ import MatchaCore
 		backdrop.frame = bounds
 		vignette.frame = bounds
 		scrim.frame = CGRect(x: 0, y: bounds.height * 0.72, width: bounds.width, height: bounds.height * 0.28)
-		backdrop.opacity = carded ? 1 : 0
-		vignette.opacity = carded ? 1 : 0
+		// under the clock it is a wallpaper, dark enough for words in the same colours
+		backdrop.opacity = carded ? 1 : screen == .clock ? 0.45 : 0
+		vignette.opacity = carded || screen == .clock ? 1 : 0
 		scrim.opacity = screen == .art ? 1 : 0
 
 		let hasCover = !layout.cover.isNull
 		let border = layout.coverBorder
 		let frame = hasCover ? layout.cover.insetBy(dx: -border, dy: -border) : clip.frame
 		let radius = layout.coverRadius + border
-		clip.opacity = hasCover ? 1 : 0
-		drop.opacity = hasCover && !(screen == .art && cover?.fills == true) ? 1 : 0
+		let wasHidden = card.clip == 0
+		card = (hasCover ? 1 : 0, hasCover && !(screen == .art && cover?.fills == true) ? 1 : 0)
+		fadeCard()
+		let size = screen == .clock && shrinks ? CATransform3DMakeScale(0.92, 0.92, 1) : CATransform3DIdentity
+		(clip.transform, drop.transform) = (size, size)
 		if hasCover {
+			// a card that was not there appears in its place rather than flying to it
+			CATransaction.begin()
+			defer { CATransaction.commit() }
+			if wasHidden { CATransaction.setDisableActions(true) }
 			let path = CGPath(roundedRect: CGRect(origin: .zero, size: frame.size), cornerWidth: radius, cornerHeight: radius, transform: nil)
-			if duration > 0, let old = drop.shadowPath {
+			if duration > 0, !wasHidden, let old = drop.shadowPath {
 				let morph = CABasicAnimation(keyPath: "shadowPath")
 				morph.fromValue = old
 				morph.duration = duration

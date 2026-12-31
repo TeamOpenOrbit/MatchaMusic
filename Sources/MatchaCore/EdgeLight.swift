@@ -16,9 +16,16 @@ public enum LightMode: Sendable {
 	}
 }
 
-/// How far the light has travelled. A change of mode eases from the speed it has, so it never jumps
-/// or runs backwards.
+/// How far the light has travelled. A change of mode eases from the speed it has, and a kick pushes it
+/// on top of that, so it never jumps or runs backwards.
 public struct LightMotion: Sendable {
+	/// The laps one kick adds, and the seconds its push takes to die out.
+	public static let push = 0.05
+	public static let pushTime = 0.12
+
+	/// When the latest kick landed, and what the ones before it had added by then.
+	private var kicked = -Double.infinity
+	private var pushed = 0.0
 	private var mode = LightMode.still
 	private var since = -Double.infinity
 	private var from: (laps: Double, speed: Double, breath: Double)
@@ -30,15 +37,33 @@ public struct LightMotion: Sendable {
 
 	public mutating func set(_ new: LightMode, at time: Double) {
 		guard new != mode else { return }
-		from = (laps(at: time), speed(at: time), breath(at: time))
+		from = (travel(at: time), speed(at: time), breath(at: time))
 		since = time
 		mode = new
+	}
+
+	/// Only a light that moves with the music is pushed. A push that comes before the one before it has
+	/// ended takes its place, so kicks close together never add up to a lurch.
+	public mutating func kick(at time: Double) {
+		guard mode == .playing else { return }
+		pushed = pushes(at: time)
+		kicked = time
+	}
+
+	private func pushes(at time: Double) -> Double {
+		guard kicked > -.infinity else { return 0 }
+		let u = min(max((time - kicked) / Self.pushTime, 0), 1)
+		// fastest at once and at rest after `pushTime`
+		return pushed + Self.push * u * (2 - u)
 	}
 
 	private var ramp: Double { mode == .still ? 1.2 : 0.8 }
 	private var breathGoal: Double { mode == .idle ? 1 : 0 }
 
-	public func laps(at time: Double) -> Double {
+	public func laps(at time: Double) -> Double { travel(at: time) + pushes(at: time) }
+
+	/// The way made at the steady speed of the modes.
+	private func travel(at time: Double) -> Double {
 		// before the first change nothing has ever moved
 		guard since > -.infinity else { return from.laps }
 		let elapsed = max(time - since, 0)
@@ -58,7 +83,7 @@ public struct LightMotion: Sendable {
 	}
 
 	public func moves(at time: Double) -> Bool {
-		mode != .still || time < since + ramp
+		mode != .still || time < since + ramp || time < kicked + Self.pushTime
 	}
 }
 

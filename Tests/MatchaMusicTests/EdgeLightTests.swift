@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import MatchaCore
 import Metal
 import QuartzCore
@@ -185,4 +186,101 @@ struct Frame {
 	}
 	#expect(halves.min()! > 0.015 && halves.max()! < 0.033, "\(halves)")
 	#expect(halves.max()! > 0.028 && halves.min()! < 0.021, "the thickness must vary: \(halves)")
+}
+
+@MainActor @Test func musicIsHeardOnlyWhileAPushWouldBeSeen() {
+	let defaults = scratchDefaults()
+	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
+	var listens = false
+	light.ear = Ear { listens = $0 }
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	#expect(!listens, "nothing before the person asks")
+	light.startListening()
+	#expect(listens)
+
+	func deafWhile(_ change: () -> Void, _ back: () -> Void, _ comment: Comment) {
+		change()
+		#expect(!listens, comment)
+		back()
+		#expect(listens, comment)
+	}
+	for other in [Playback.paused(track("A"), at: 1), .stopped, .closed, .denied] {
+		deafWhile({ light.update(other) }, { light.update(.playing(track("A"), position: 1, readAt: .now)) }, "\(other)")
+	}
+	deafWhile({ light.isOn = false }, { light.isOn = true }, "light off")
+	deafWhile({ light.reduceMotion = true }, { light.reduceMotion = false }, "reduce motion")
+	for reason in [EdgeLight.Unseen.asleep, .locked, .switchedAway] {
+		deafWhile({ light.set(reason, true) }, { light.set(reason, false) }, "\(reason)")
+	}
+	for motion in [Look.Motion.slow, .still] {
+		deafWhile({ light.looks.change { $0.motion = motion } }, { light.looks.change { $0.motion = nil } }, "\(motion)")
+	}
+	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).mayListen)
+}
+
+@MainActor @Test func anEarThatNeedsNoPermissionListensAtOnceAndAsksForNone() {
+	let defaults = scratchDefaults()
+	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
+	var listens = false
+	light.ear = Ear(needsAsking: false) { listens = $0 }
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	#expect(listens)
+	// the demo must not leave the app with leave to open a tap on Music
+	#expect(!EdgeLight(player: SlowPlayer(), defaults: defaults).mayListen)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theDemoBeatPushesTheLight() async {
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	var kicks = 0
+	let ear = Ear.demo {
+		kicks += 1
+		light.kick()
+	}
+	light.ear = ear
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	/// How far the light is past where its steady speed alone would have it, long after it began.
+	func ahead() -> Double {
+		let later = CACurrentMediaTime() + 10
+		return light.motion.laps(at: later) - later / 2.8
+	}
+	let start = ahead()
+	while kicks < 3 { try? await Task.sleep(for: .milliseconds(20)) }
+	#expect(abs(ahead() - start - 3 * LightMotion.push) < 0.001)
+	light.update(.paused(track("A"), at: 1))
+	let after = kicks
+	try? await Task.sleep(for: .milliseconds(700))
+	#expect(kicks == after)
+}
+
+/// The sound arrives as Core Audio hands it over, on a queue of its own, without any tap.
+@Test(.timeLimit(.minutes(1))) func kicksInTheTapsBuffersAreHeard() async {
+	let kicks = Mutex(0)
+	let listener = AudioTap.Listener(sampleRate: 48_000)
+	var heard: Bool { listener.heard.load(ordering: .relaxed) }
+	let before = heard
+	#expect(!before)
+	await withCheckedContinuation { done in
+		DispatchQueue(label: "test.sound").async {
+			let block = AudioTap.block(listener) { kicks.withLock { $0 += 1 } }
+			var time = AudioTimeStamp()
+			for piece in 0..<400 {
+				var samples = (0..<480).map { i -> Float in
+					let after = (Double(piece * 480 + i) / 48_000).truncatingRemainder(dividingBy: 0.5)
+					return Float(0.5 * exp(-after / 0.08) * sin(2 * .pi * 60 * after))
+				}
+				samples.withUnsafeMutableBytes { bytes in
+					var input = AudioBufferList(
+						mNumberBuffers: 1,
+						mBuffers: AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(bytes.count), mData: bytes.baseAddress))
+					var output = AudioBufferList()
+					block(&time, &input, &time, &output, &time)
+				}
+			}
+			done.resume()
+		}
+	}
+	// 4 s of two thumps a second, without the one it starts on
+	#expect(kicks.withLock { $0 } == 7)
+	let after = heard
+	#expect(after)
 }

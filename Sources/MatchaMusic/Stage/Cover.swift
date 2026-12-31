@@ -72,9 +72,9 @@ private func bitmap(_ side: Int) -> CGContext? {
 	}
 }
 
-/// 32 × 32 RGBA pixels of a picture, as the colour rules read it.
-func coverPixels(_ image: CGImage) -> [UInt8]? {
-	guard let context = bitmap(32), let pixels = context.data else { return nil }
-	context.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
-	return Array(UnsafeRawBufferPointer(start: pixels, count: 32 * 32 * 4))
+/// RGBA pixels of a picture, top row first; 32 × 32 is what the colour rules read.
+func coverPixels(_ image: CGImage, side: Int = 32) -> [UInt8]? {
+	guard let context = bitmap(side), let pixels = context.data else { return nil }
+	context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+	return Array(UnsafeRawBufferPointer(start: pixels, count: side * side * 4))
 }

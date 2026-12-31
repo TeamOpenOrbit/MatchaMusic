@@ -17,6 +17,8 @@ struct MatchaMusicApp: App {
 		_music = State(initialValue: music)
 		let light = EdgeLight(player: player)
 		_light = State(initialValue: light)
+		let kick: @MainActor () -> Void = { [weak light] in light?.kick() }
+		light.ear = isDemo ? .demo(kick: kick) : .music(kick: kick, deaf: { [weak light] in light?.hearsNothing = $0 })
 		let stage = StageController(model: StageModel(player: player, lyrics: lyrics), light: light)
 		let place = isMisplaced(bundle: Bundle.main.bundlePath, home: NSHomeDirectory())
 		let welcome = Welcome(model: WelcomeModel(music: music, isMisplaced: place), light: light, stage: stage)

@@ -36,13 +36,13 @@ private let berry = DemoPlayer.songs[0].track
 
 /// A panel over a playing demo song, in no window on any display.
 @MainActor func lookPanel(
-	_ name: String, mac: FakeMac = FakeMac(), updates: LookPanel.Updates? = nil
+	_ name: String, mac: FakeMac = FakeMac(), updates: LookPanel.Updates? = nil, light: EdgeLight? = nil
 ) -> (LookPanel, LookStore, StageModel) {
 	_ = NSApplication.shared
 	let looks = LookStore(defaults: scratchSuite(name), output: OutputDevice(id: "speaker", name: "MacBook 스피커"))
 	let model = StageModel(player: FakePlayer(), lyrics: { DemoPlayer.lines(for: $0) })
 	model.update(.playing(berry, position: 10, readAt: .now))
-	let panel = LookPanel(looks: looks, model: model, updates: updates, system: mac.system)
+	let panel = LookPanel(looks: looks, model: model, updates: updates, light: light, system: mac.system)
 	panel.content.layoutSubtreeIfNeeded()
 	return (panel, looks, model)
 }
@@ -159,7 +159,7 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 	try expect({ _ in }, { try click(panel, "외장 모니터에 빛 띄우기") }, "the last screen stays")
 	try expect({ $0.lyricScreens = ["A", "B"] }, { try click(panel, "외장 모니터에 가사 띄우기") }, "lyric screens")
 
-	try expect({ $0.keepAwake = false }, { try toggle(panel, "재생 중 화면 켜 두기") }, "awake")
+	try expect({ $0.keepAwake = false }, { try toggle(panel, "화면 켜 두기") }, "awake")
 	try toggle(panel, "로그인할 때 열기")
 	#expect(mac.opensAtLogin)
 
@@ -367,4 +367,29 @@ private let red = NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
 		characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
 	#expect(panel.performKeyEquivalent(with: closing))
 	#expect(panel.parent == nil && !panel.isVisible)
+}
+
+@MainActor @Test func thePanelAsksBeforeItListensAndSaysWhenNothingComesIn() {
+	let light = EdgeLight(player: FakePlayer(), defaults: scratchSuite("listeningLight"))
+	light.ear = Ear { _ in }
+	let (panel, looks, _) = lookPanel("listening", light: light)
+	panel.content.section = .light
+	func offered() -> Bool { panel.content.stops.contains { spoken($0) == "음악 듣기 시작" } }
+	func says(_ words: String) -> Bool {
+		func texts(_ view: NSView) -> [String] {
+			view.isHidden ? [] : ((view as? NSTextField).map { [$0.stringValue] } ?? []) + view.subviews.flatMap(texts)
+		}
+		return texts(panel.content.pages[.light]!).contains { $0.contains(words) }
+	}
+	#expect(offered() && says("음악 앱의 소리를 들어야") && !says("들어오지 않아"))
+	looks.change { $0.motion = .slow }
+	panel.content.refresh()
+	#expect(!offered() && !says("음악 앱의 소리를 들어야"))
+	looks.change { $0.motion = nil }
+	light.startListening()
+	panel.content.refresh()
+	#expect(!offered() && !says("음악 앱의 소리를 들어야") && !says("들어오지 않아"))
+	light.hearsNothing = true
+	panel.content.refresh()
+	#expect(says("‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요"))
 }

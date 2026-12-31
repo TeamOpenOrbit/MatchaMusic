@@ -24,10 +24,19 @@ import QuartzCore
 		set { looks.change { $0.frameRate = newValue } }
 	}
 	var reduceMotion = false { didSet { apply() } }
+	/// What the beat is heard with; nil hears nothing.
+	@ObservationIgnored var ear: Ear? { didSet { apply() } }
+	/// The person asked for the light to hear Music.
+	private(set) var mayListen: Bool
+	/// It listens, and nothing comes in.
+	var hearsNothing = false
 	/// The first-run window shows the light before there is any music to read.
 	var isPreviewing = false { didSet { apply() } }
 
+	private static let listenKey = "edgeLightListens"
+
 	@ObservationIgnored private let player: any Player
+	@ObservationIgnored private let defaults: UserDefaults
 	@ObservationIgnored private var unseen: Set<Unseen> = []
 	@ObservationIgnored private var playback: Playback?
 	@ObservationIgnored private var trackID: String?
@@ -43,12 +52,23 @@ import QuartzCore
 
 	init(player: any Player, defaults: UserDefaults = .standard, looks: LookStore? = nil) {
 		self.player = player
+		self.defaults = defaults
+		mayListen = defaults.bool(forKey: Self.listenKey)
 		self.looks = looks ?? LookStore(defaults: defaults)
 		super.init()
 		self.looks.onChange { [weak self] old in self?.lookChanged(from: old) }
 	}
 
 	var isDrawn: Bool { isOn && unseen.isEmpty }
+
+	func startListening() {
+		mayListen = true
+		defaults.set(true, forKey: Self.listenKey)
+		apply()
+	}
+
+	/// The music's beat pushes a light that moves with it.
+	func kick() { motion.kick(at: CACurrentMediaTime()) }
 
 	/// Puts the light on the displays and keeps it up with the player and the system.
 	func show() {
@@ -111,6 +131,12 @@ import QuartzCore
 			default: mode
 			}
 		motion.set(reduceMotion ? .still : chosen, at: now)
+		if let ear {
+			// nothing is listened to unless a push would be seen
+			let isPlaying = if case .playing = playback { true } else { false }
+			let moves = isDrawn && !reduceMotion && (looks.look.motion ?? .music) == .music
+			ear.listen(isPlaying && moves && (mayListen || !ear.needsAsking))
+		}
 		let (first, second) = colors
 		guard isDrawn else {
 			// gone at once, and it fades in when it comes back

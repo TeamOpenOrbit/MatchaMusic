@@ -41,6 +41,7 @@ private final class SlowLyrics: Sendable {
 
 	/// Waits until the song has been asked for.
 	func question(_ id: String) async {
+		// generous: the suite runs beside this one and can hold the main actor for seconds
 		for _ in 0..<1500 where asked.withLock({ $0[id] == nil }) { try? await Task.sleep(for: .milliseconds(10)) }
 	}
 
@@ -139,7 +140,7 @@ private func line(_ text: String, _ start: Double) -> [Line] {
 	// 10 - 0.6 - 0.05 = 9.35 s into the song
 	stage.update(playing(song("A"), at: 9.1))
 	#expect(stage.screen == .art)
-	try? await Task.sleep(for: .milliseconds(500))
+	await wait { stage.screen == .lyrics }
 	#expect(stage.screen == .lyrics, "it moves over by itself")
 }
 
@@ -196,17 +197,17 @@ private final class Quiet: Player {
 @MainActor @Test func eachScreenHasItsButtons() {
 	let (_, view, stage) = window()
 	show(view, .closed)
-	#expect(shownControls(view) == [.light, .style, .settings, .fullScreen, .action])
+	#expect(shownControls(view) == [.light, .style, .settings, .clock, .fullScreen, .action])
 	show(view, .denied)
-	#expect(shownControls(view) == [.light, .style, .settings, .fullScreen, .action])
+	#expect(shownControls(view) == [.light, .style, .settings, .clock, .fullScreen, .action])
 	show(view, .stopped)
-	#expect(shownControls(view) == [.play, .playlists, .light, .style, .settings, .fullScreen])
+	#expect(shownControls(view) == [.play, .playlists, .light, .style, .settings, .clock, .fullScreen])
 	#expect(view.title.stringValue == "재생 중인 곡이 없습니다")
 	show(view, playing(song("A")))
-	#expect(shownControls(view) == [.back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .fullScreen])
+	#expect(shownControls(view) == [.back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .clock, .fullScreen])
 	stage.leave()
 	view.render()
-	#expect(shownControls(view) == [.cover, .back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .fullScreen])
+	#expect(shownControls(view) == [.cover, .back, .previous, .play, .next, .forward, .playlists, .light, .style, .settings, .clock, .fullScreen])
 }
 
 @MainActor @Test func theButtonsAndKeysReachThePlayer() async {
@@ -279,9 +280,9 @@ private final class Quiet: Player {
 	stage.leave()
 	view.render()
 	let names = [
-		"무대로 돌아가기", "15초 뒤로", "이전 곡", "일시정지", "다음 곡", "15초 앞으로", "플레이리스트", "테두리 빛 끄기", "가사 스타일", "설정", "전체 화면",
+		"무대로 돌아가기", "15초 뒤로", "이전 곡", "일시정지", "다음 곡", "15초 앞으로", "플레이리스트", "테두리 빛 끄기", "가사 스타일", "설정", "시계 장면", "전체 화면",
 	]
-	#expect(tabbed(window, times: 12) == names + [names[0]])
+	#expect(tabbed(window, times: 13) == names + [names[0]])
 	press(window, 48, "\t", modifiers: .shift)
 	#expect((window.firstResponder as? StageButton)?.control == .fullScreen, "Shift-Tab goes back")
 	window.makeFirstResponder(nil)
@@ -291,7 +292,7 @@ private final class Quiet: Player {
 	#expect(await player.commands(1) == [.next], "Space presses the button that has the keyboard, not play")
 
 	show(view, .closed)
-	#expect(tabbed(window, times: 5).sorted() == ["가사 스타일", "설정", "음악 앱 열기", "전체 화면", "테두리 빛 끄기"].sorted())
+	#expect(tabbed(window, times: 6).sorted() == ["가사 스타일", "설정", "시계 장면", "음악 앱 열기", "전체 화면", "테두리 빛 끄기"].sorted())
 }
 
 /// Role and name of everything VoiceOver finds, in order.
