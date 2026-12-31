@@ -123,6 +123,24 @@ private func ink(_ picture: Picture, in columns: Range<Int>? = nil) -> CGRect? {
 	#expect(abs(curved.width - flat.width) < 0.08 * flat.width)
 }
 
+/// The icon of a word already sung is as quiet as the word, and no quieter than that.
+@Test func theIconOfASungWordInASkyCanStillBeSeen() throws {
+	let size = CGSize(width: 1280, height: 720)
+	// a dark red cover: its accent at six tenths is hard to make out on black
+	let list = words(["love", "and"], every: 1)
+	let shown = try scene(list, kind: .constellation, size: size, colors: [[0.75, 0.1, 0.1]])
+	let texture = try target(size, try #require(LyricRenderer()))
+	let icon = try #require(shown.layout(at: 1.6).first { $0.role == .icon && $0.id == 0 })
+	let picture = try render(shown, [icon], at: 1.6, into: texture)
+	// premultiplied over black is what is seen
+	let brightest = stride(from: 0, to: picture.pixels.count, by: 4)
+		.map { SIMD3<Float>(Float(picture.pixels[$0 + 2]), Float(picture.pixels[$0 + 1]), Float(picture.pixels[$0])) / 255 }
+		.max { contrast($0, .zero) < contrast($1, .zero) }
+	let seen = try #require(brightest)
+	#expect(contrast(seen, .zero) >= 3, "\(seen)")
+	#expect(contrast(seen, .zero) >= contrast(shown.colors.past, .zero) - 0.1, "as the past word: \(seen)")
+}
+
 @Test func blurSpreadsAWord() throws {
 	let size = CGSize(width: 1280, height: 720)
 	let shown = try scene(words(["hill"]), size: size)

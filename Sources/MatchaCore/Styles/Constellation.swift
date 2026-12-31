@@ -369,7 +369,7 @@ public struct Constellation: LyricStyle {
 				add(.word, j, [x, y], height, opacity, current: current, text: words[j].text)
 				guard let icon = song.icons[j] else { continue }
 				let beside = x + song.sides[j] * (song.widths[j] + 2 * song.gap + 1) * height / 2
-				add(.icon, j, [beside, y], height, opacity * (0.6 + 0.4 * current), current: current, text: icon)
+				add(.icon, j, [beside, y], height, opacity, current: current, text: icon)
 			}
 		}
 	}

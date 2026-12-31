@@ -22,7 +22,7 @@ public struct Placed: Equatable, Sendable {
 	public var blur: Float = 0
 	/// 0 to 1: how much of the current-word box is still there.
 	public var box: Float
-	/// 0 to 1: the letters between the past colour and the current one.
+	/// 0 to 1: the letters, or an icon, between the past colour and the current one.
 	public var current: Float
 	/// 0 is flat, 1 the full lens.
 	public var bend: Float
@@ -240,7 +240,7 @@ struct Song: Sendable {
 			placed.append(
 				Placed(
 					id: j, text: icon, role: .icon, center: [x, at.y], height: at.z, opacity: opacity,
-					box: 0, current: 0, bend: bend))
+					box: 0, current: 1, bend: bend))
 		}
 		if still {
 			// the arrangement before fades out where it was while the new one fades in

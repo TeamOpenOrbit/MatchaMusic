@@ -130,7 +130,8 @@ struct LyricRenderer: Sendable {
 			let alpha = word.opacity * (colors.pastOpacity + (colors.currentOpacity - colors.pastOpacity) * word.current)
 			switch word.role {
 			case .backdrop: draw(sprites[word.id]?.icon, word, SIMD3(repeating: 0.85), word.opacity)
-			case .icon: draw(sprites[word.id]?.icon, word, colors.icon, word.opacity)
+			// in the colour of the light, or of a past word once its word is one
+			case .icon: draw(sprites[word.id]?.icon, word, lit, word.opacity * (colors.pastOpacity + (1 - colors.pastOpacity) * word.current))
 			case .glow: draw(sprites[word.id]?.letters, word, colors.icon, alpha)
 			case .star: shape(.star, word, lit, alpha)
 			case .ring: shape(.ring, word, lit, alpha)
