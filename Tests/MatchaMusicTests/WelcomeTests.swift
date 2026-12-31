@@ -77,6 +77,26 @@ private let track = Track(id: "1", title: "Berry Evening", artist: "Demo Band", 
 	#expect(light.fade.target.w == 0)
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func closingTheWindowStartsTheStageOnlyOnceMusicWasAskedFor() async {
+	let player = AskedPlayer()
+	let defaults = scratch("closing")
+	let light = EdgeLight(player: player, defaults: defaults)
+	let model = WelcomeModel(music: MusicStatus(player: player), isMisplaced: false, defaults: defaults)
+	let stage = StageController(model: StageModel(player: player, lyrics: { _ in nil }), light: light)
+	let welcome = Welcome(model: model, light: light, stage: stage)
+	light.isPreviewing = true
+	welcome.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+	try? await Task.sleep(for: .milliseconds(50))
+	#expect(player.starts.withLock { $0 } == 0 && !light.isPreviewing)
+
+	model.connect()
+	await wait { player.starts.withLock { $0 } == 1 }
+	welcome.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+	// the stage asks too once it follows the player
+	await wait { player.starts.withLock { $0 } == 2 }
+	#expect(player.starts.withLock { $0 } == 2)
+}
+
 // Pictures of the first-run window in every state, drawn without putting it on a display:
 //   MATCHA_PICTURES=<folder> MATCHA_ICON=<icns> swift test --filter welcomePictures
 private let folder = ProcessInfo.processInfo.environment["MATCHA_PICTURES"]
