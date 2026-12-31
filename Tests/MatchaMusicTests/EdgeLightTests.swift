@@ -1,0 +1,184 @@
+import AppKit
+import MatchaCore
+import Metal
+import QuartzCore
+import Synchronization
+import Testing
+
+@testable import MatchaMusic
+
+/// A player whose covers arrive when the test says so.
+private final class SlowPlayer: Player {
+	let asked = Mutex([String: CheckedContinuation<Data?, Never>]())
+
+	var playback: AsyncStream<Playback> { AsyncStream { _ in } }
+	func start() async {}
+	func artwork(of id: String) async -> Data? {
+		await withCheckedContinuation { reply in asked.withLock { $0[id] = reply } }
+	}
+	func playlists() async -> [Playlist] { [] }
+	func send(_ command: Command) async {}
+
+	/// Waits for the question, then answers it.
+	func answer(_ id: String, _ data: Data?) async {
+		while true {
+			if let reply = asked.withLock({ $0.removeValue(forKey: id) }) {
+				reply.resume(returning: data)
+				// lets the asker take the answer
+				for _ in 0..<20 { await Task.yield() }
+				try? await Task.sleep(for: .milliseconds(20))
+				return
+			}
+			await Task.yield()
+		}
+	}
+}
+
+private func track(_ id: String) -> Track {
+	Track(id: id, title: "Song \(id)", artist: "a", album: "b", genre: "g", duration: 100)
+}
+
+private func cover(_ color: SIMD3<Float>) -> Data? {
+	DemoPlayer.cover(of: .init("0", "t", background: color, shape: color))
+}
+
+@MainActor private func scratchDefaults() -> UserDefaults {
+	let name = "MatchaMusicTests.edgeLight"
+	let defaults = UserDefaults(suiteName: name)!
+	defaults.removePersistentDomain(forName: name)
+	return defaults
+}
+
+@MainActor private func target(of light: EdgeLight) -> SIMD3<Float> {
+	let value = light.fade.target
+	return [value.x, value.y, value.z]
+}
+
+private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Bool { (0..<3).allSatisfy { abs(a[$0] - b[$0]) < 0.03 } }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLateCoverOfAnEarlierSongColoursNothing() async throws {
+	let player = SlowPlayer()
+	let light = EdgeLight(player: player, defaults: scratchDefaults())
+	let red = try #require(cover([0.8, 0.2, 0.2]).flatMap(coverColor))
+	let blue = try #require(cover([0.2, 0.2, 0.8]).flatMap(coverColor))
+
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	light.update(.playing(track("B"), position: 0, readAt: .now))
+	await player.answer("B", cover([0.2, 0.2, 0.8]))
+	#expect(close(target(of: light), blue))
+	await player.answer("A", cover([0.8, 0.2, 0.2]))
+	#expect(close(target(of: light), blue), "the earlier song's cover must be dropped")
+
+	light.update(.playing(track("C"), position: 0, readAt: .now))
+	await player.answer("C", nil)
+	#expect(close(target(of: light), titleColor("Song C")))
+	#expect(!close(red, blue))
+}
+
+@MainActor @Test func theLightFollowsThePlayer() {
+	let light = EdgeLight(player: SlowPlayer(), defaults: scratchDefaults())
+	var settled: Double { light.motion.speed(at: CACurrentMediaTime() + 10) }
+	light.update(.closed)
+	#expect(light.fade.target.w == 0 && settled == 0)
+	light.update(.denied)
+	#expect(light.fade.target.w == 0 && settled == 0)
+	light.update(.stopped)
+	#expect(light.fade.target.w == 1 && settled == 1 / 55)
+	light.update(.playing(track("A"), position: 0, readAt: .now))
+	#expect(light.fade.target.w == 1 && settled == 1 / 2.8)
+	light.update(.paused(track("A"), at: 1))
+	#expect(light.fade.target.w == 1 && settled == 0)
+	light.update(.playing(track("A"), position: 1, readAt: .now))
+	light.reduceMotion = true
+	#expect(light.fade.target.w == 1 && settled == 0)
+	light.reduceMotion = false
+	#expect(settled == 1 / 2.8)
+
+	for reason in [EdgeLight.Unseen.asleep, .locked, .switchedAway] {
+		light.set(reason, true)
+		#expect(!light.isDrawn)
+		light.set(reason, false)
+		#expect(light.isDrawn && light.fade.target.w == 1)
+	}
+}
+
+@MainActor @Test func theSwitchStaysWhereItWasLeft() {
+	let defaults = scratchDefaults()
+	let light = EdgeLight(player: SlowPlayer(), defaults: defaults)
+	#expect(light.isOn)
+	light.isOn = false
+	#expect(!EdgeLight(player: SlowPlayer(), defaults: defaults).isOn)
+	light.isOn = true
+	#expect(EdgeLight(player: SlowPlayer(), defaults: defaults).isOn)
+}
+
+@MainActor @Test func thePanelLetsEverythingThrough() {
+	let panel = LightPanel(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+	#expect(panel.ignoresMouseEvents && !panel.canBecomeKey && !panel.canBecomeMain)
+	#expect(panel.styleMask.contains(.nonactivatingPanel) && !panel.isOpaque && !panel.hasShadow)
+	#expect(panel.level.rawValue > NSWindow.Level.popUpMenu.rawValue)
+	#expect(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]))
+	#expect(!panel.isVisible)
+}
+
+@Test func theDemoHasClearColoursAndItsPhases() throws {
+	let colors = try DemoPlayer.songs.map { try #require(DemoPlayer.cover(of: $0).flatMap(coverColor)) }
+	#expect(colors[0].x > 0.8 && colors[0].y < 0.5)
+	#expect(colors[1].x > 0.8 && colors[1].y > 0.4 && colors[1].z < 0.3)
+	#expect(colors[2].max() - colors[2].min() < 0.1)
+	#expect(DemoPlayer.steps.prefix(3).map(\.seconds) == [20, 20, 20])
+	#expect(Set(DemoPlayer.steps.map { "\($0.state)" }) == ["playing", "paused", "stopped"])
+}
+
+/// The light as the GPU draws it, in premultiplied BGRA.
+struct Frame {
+	let width, height: Int
+	var pixels: [UInt8]
+
+	init(_ ring: Ring, map: MTLTexture, renderer: LightRenderer) throws {
+		(width, height) = (map.width, map.height)
+		let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: LightRenderer.format, width: width, height: height, mipmapped: false)
+		descriptor.usage = .renderTarget
+		let texture = try #require(renderer.device.makeTexture(descriptor: descriptor))
+		let commands = try #require(renderer.queue.makeCommandBuffer())
+		renderer.draw(ring, map: map, into: texture, with: commands)
+		commands.commit()
+		commands.waitUntilCompleted()
+		#expect(commands.status == .completed)
+		pixels = [UInt8](repeating: 0, count: width * height * 4)
+		texture.getBytes(&pixels, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+	}
+
+	func alpha(_ x: Int, _ y: Int) -> Float { Float(pixels[(y * width + x) * 4 + 3]) / 255 }
+}
+
+@Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func theCrossSectionIsSoftAndAsDeepAsAsked() throws {
+	let renderer = try #require(LightRenderer())
+	let shape = ScreenShape(width: 1728, height: 1117)
+	let map = try #require(renderer.map(of: shape, scale: 1))
+	var halves: [Float] = []
+	// the left side lies in the middle of the band, at two moments of the ripple
+	for laps in [shape.place(x: 0, y: 558) - 0.29, shape.place(x: 0, y: 558) - 0.29 + 0.07] {
+		let ring = Ring(laps: Double(laps), breath: 0, time: 0, color: [1, 1, 1, 1])
+		let frame = try Frame(ring, map: map, renderer: renderer)
+		for y in stride(from: 330, through: 780, by: 30) {
+			let peak = frame.alpha(0, y)
+			func depth(below level: Float) -> Float {
+				var x = 0
+				while x < 400 && frame.alpha(x, y) > peak * level { x += 1 }
+				return Float(x) / shape.height
+			}
+			let half = depth(below: 0.5)
+			halves.append(half)
+			// one shape at every thickness
+			#expect(abs(depth(below: 0.85) / half - 0.61) < 0.08)
+			#expect(abs(depth(below: 0.1) / half - 1.87) < 0.15)
+			#expect(depth(below: 0) / half < 3.45)
+			// no step anywhere: never more than a few levels from one point to the next
+			#expect((1..<200).allSatisfy { frame.alpha($0 - 1, y) - frame.alpha($0, y) < 0.05 })
+			#expect((1..<200).allSatisfy { frame.alpha($0, y) <= frame.alpha($0 - 1, y) + 1 / 255 })
+		}
+	}
+	#expect(halves.min()! > 0.015 && halves.max()! < 0.033, "\(halves)")
+	#expect(halves.max()! > 0.028 && halves.min()! < 0.021, "the thickness must vary: \(halves)")
+}
