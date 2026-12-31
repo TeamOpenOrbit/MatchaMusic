@@ -192,8 +192,10 @@ func anyScriptComesOutOfTheTextures(_ text: String) throws {
 }
 
 /// One frame once its textures have arrived: the clock of these tests runs far ahead of the rasterizer.
-/// It waits without holding the main actor, which other tests need.
+/// It lets go of the main actor every time, which other tests need: asking a layer without a window for
+/// its next drawable holds it for a whole refresh.
 @MainActor private func frame(_ view: LyricView, at clock: Double) async {
+	await Task.yield()
 	for _ in 0..<2000 {
 		view.tick(at: clock)
 		if view.drawn != nil { return }
