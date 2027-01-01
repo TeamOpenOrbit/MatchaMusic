@@ -51,7 +51,7 @@
 첫 버전이 나오면 이렇게 설치합니다.
 
 1. [릴리즈 페이지](https://github.com/TeamOpenOrbit/MatchaMusic/releases)에서 `MatchaMusic-버전.dmg`를 받습니다.
-2. DMG를 열고 MatchaMusic을 Applications(응용 프로그램) 폴더로 끌어다 놓습니다.
+2. DMG를 열고 MatchaMusic을 Applications(응용 프로그램) 폴더로 끌어다 놓습니다. DMG 안에서 바로 열지 말고 먼저 옮겨 주세요.
 3. 응용 프로그램 폴더에서 MatchaMusic을 엽니다.
 
 ### 처음 열기

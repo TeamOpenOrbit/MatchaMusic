@@ -124,6 +124,8 @@ enum WelcomeScreen: Equatable {
 			window = made
 		}
 		window?.makeKeyAndOrderFront(nil)
+		// macOS may refuse to activate the app: the first launch comes from System Settings, which stays in front
+		window?.orderFrontRegardless()
 		NSApp.activate()
 	}
 
