@@ -18,8 +18,7 @@
 
 ![분홍 앨범 아트 옆에 가사가 한 단어씩 쌓이고, 화면 테두리에 분홍 빛이 도는 무대](images/stage-berry.jpg)
 
-> [!NOTE]
-> 만드는 중입니다. 아직 내려받을 수 있는 버전이 없어 지금은 [직접 빌드](#직접-빌드하기)해야 합니다.
+**[최신 버전 내려받기](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest)** · 처음 한 번은 macOS가 막습니다. [여는 방법](#처음-열기)을 봐 주세요.
 
 ## 소개
 
@@ -48,9 +47,7 @@
 
 ### 설치
 
-첫 버전이 나오면 이렇게 설치합니다.
-
-1. [릴리즈 페이지](https://github.com/TeamOpenOrbit/MatchaMusic/releases)에서 `MatchaMusic-버전.dmg`를 받습니다.
+1. [릴리즈 페이지](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest)에서 `MatchaMusic-버전.dmg`를 받습니다.
 2. DMG를 열고 MatchaMusic을 Applications(응용 프로그램) 폴더로 끌어다 놓습니다. DMG 안에서 바로 열지 말고 먼저 옮겨 주세요.
 3. 응용 프로그램 폴더에서 MatchaMusic을 엽니다.
 
@@ -158,7 +155,7 @@ macOS 권한은 두 가지를 묻습니다.
 - [x] 앨범 아트와 단어별 가사 무대
 - [x] 처음 안내와 새 버전 알림
 - [x] 꾸미기: 빛, 색, 글꼴, 가사 상자 모양 고르기
-- [ ] 첫 릴리즈
+- [x] 첫 릴리즈
 - [x] 볼록 렌즈로 본 듯 휜 스택
 - [x] 별과 선으로 잇는 별자리 가사
 - [x] 음악의 박자에 맞춰 움직이는 빛
