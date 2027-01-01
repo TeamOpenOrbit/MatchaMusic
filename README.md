@@ -168,7 +168,7 @@ macOS 권한은 두 가지를 묻습니다.
 
 ### 직접 빌드하기
 
-Xcode 16 이상이 필요합니다. 외부 라이브러리는 쓰지 않습니다.
+Xcode 26 이상이 필요합니다. 외부 라이브러리는 쓰지 않습니다.
 
 ```sh
 git clone https://github.com/TeamOpenOrbit/MatchaMusic.git

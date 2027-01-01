@@ -21,7 +21,8 @@ jobs:
       # one at a time: side by side they share the main thread, and on a slow machine wait past their limits
       - run: swift test --no-parallel
   build:
-    runs-on: macos-15
+    # the icon needs Xcode 26
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: scripts/build-app.sh

@@ -22,7 +22,10 @@ if strings - "$app/Contents/MacOS/MatchaMusic" | grep -F "$HOME"; then
 fi
 cp Resources/Info.plist "$app/Contents/"
 cp -R Resources/*.lproj "$app/Contents/Resources/"
-scripts/make-icon.swift "$app/Contents/Resources/MatchaMusic.icns"
+# the glass icon, and a flat .icns for the macOS versions before it
+xcrun actool Resources/MatchaMusic.icon --compile "$app/Contents/Resources" --app-icon MatchaMusic \
+	--platform macosx --minimum-deployment-target 15.0 --output-partial-info-plist build/icon.plist --errors --warnings >build/icon.log || true
+[[ -f $app/Contents/Resources/Assets.car ]] || { cat build/icon.log; echo "the icon needs Xcode 26 or later" >&2; exit 1; }
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 codesign --force --options runtime --entitlements Resources/MatchaMusic.entitlements --sign "${SIGN_IDENTITY:--}" "$app"
