@@ -14,6 +14,12 @@ swift build -c release --product MatchaMusic "${archs[@]}"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release "${archs[@]}" --show-bin-path)/MatchaMusic" "$app/Contents/MacOS/"
+# the debug map names the folder and the user it was built in
+strip -S "$app/Contents/MacOS/MatchaMusic"
+if strings - "$app/Contents/MacOS/MatchaMusic" | grep -F "$HOME"; then
+	echo "the program holds paths of this Mac" >&2
+	exit 1
+fi
 cp Resources/Info.plist "$app/Contents/"
 cp -R Resources/*.lproj "$app/Contents/Resources/"
 scripts/make-icon.swift "$app/Contents/Resources/MatchaMusic.icns"
