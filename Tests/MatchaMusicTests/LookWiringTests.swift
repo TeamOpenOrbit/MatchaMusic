@@ -150,6 +150,12 @@ private let settings: [(String, @Sendable (inout Look) -> Void)] = [
 	view.render()
 	#expect(looks.look.outputOffsets == ["speaker": -1] && view.model.lyricOffset == 0.9)
 	#expect(view.hint.stringValue == "모든 곡 가사 0.1초 늦게")
+	press(window, 124, modifiers: .shift)
+	#expect(view.hint.stringValue == "모든 곡 가사 시간 원래대로")
+	press(window, 124, modifiers: .shift)
+	#expect(view.hint.stringValue == "모든 곡 가사 0.1초 빠르게")
+	for _ in 0..<11 { press(window, 123) }
+	#expect(view.hint.stringValue == "가사 0.1초 늦게")
 }
 
 /// A view that is not on a display has to be given its size once.

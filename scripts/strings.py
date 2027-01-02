@@ -35,6 +35,14 @@ def fits(key, text, plural):
 	return got.items() <= wanted.items() if plural else got == wanted
 
 
+# the build only ever shows fits() a good table, so what it must refuse is tried on every run
+assert not fits("%@ %lld", "%@", False), "a dropped placeholder"
+assert not fits("%lld", "%@", False), "a changed type"
+assert fits("%@ %lld", "%2$lld %1$@", False) and not fits("%@ %lld", "%1$lld %2$@", False), "reordered placeholders"
+assert not fits("%@", "%@ 100%", False), "a lone % in a formatted text"
+assert fits("%lld", "one song", True) and not fits("%lld", "one song", False), "a plural form without the number"
+
+
 used = set()
 for file in data.glob("*.stringsdata"):
 	found = json.loads(file.read_text())
