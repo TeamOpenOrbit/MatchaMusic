@@ -6,6 +6,8 @@
 
 **Apple Music을 틀면 모니터가 무대로 바뀌는 Mac 앱**
 
+[English](README.md) · **한국어**
+
 화면 테두리에는 앨범 색 빛이 돌고, 가사는 노래에 맞춰 한 단어씩 쌓입니다.
 
 [시작하기](#시작하기) · [사용법](#사용법) · [권한과 개인정보](#권한과-개인정보) · [로드맵](#로드맵) · [개발하기](#개발하기)
@@ -31,6 +33,8 @@
 - **방해하지 않는 창**: 무대가 스스로 열릴 때 키보드 입력을 빼앗지 않습니다. 글을 쓰던 중이면 뒤에서 열립니다.
 
 무료이고, 계정과 광고가 없습니다.
+
+앱의 글은 Mac의 언어를 따라 한국어 또는 영어로 나옵니다(그 밖의 언어를 쓰는 Mac에서는 영어). 이 앱만 바꾸려면 **시스템 설정 > 일반 > 언어 및 지역 > 응용 프로그램**에서 정합니다.
 
 ![주황 앨범 아트 옆에 한글 가사가 쌓인 무대](images/stage-lantern.jpg)
 
@@ -192,6 +196,22 @@ open build/MatchaMusic.app --args --demo
 | `scripts` | 앱 빌드, 서명 인증서와 DMG 만들기. `scripts/fixtures.mjs`는 테스트의 기대값을 만듭니다 |
 
 가사의 위치는 모두 노래 시간만으로 계산합니다. 앞 프레임을 기억하지 않으므로 탐색하거나 일시정지해도 어긋남이 쌓이지 않습니다.
+
+### 언어 더하기
+
+코드에 적힌 한국어 문장이 번역의 키입니다.
+
+1. `Resources/en.lproj`를 더할 언어의 폴더로 복사합니다. 예를 들면 `Resources/ja.lproj`입니다.
+2. `Localizable.strings`, `Localizable.stringsdict`(복수형), `InfoPlist.strings`의 값을 번역합니다.
+3. `scripts/build-app.sh`를 실행합니다. 빠진 것이 있으면 멈추고 알려 줍니다.
+
+Mac의 언어를 바꾸지 않고 보려면 이렇게 엽니다.
+
+```sh
+open build/MatchaMusic.app --args --demo -AppleLanguages '(ja)'
+```
+
+한국어는 글이 코드에 있어서 번역할 `Localizable.strings`가 없습니다.
 
 <details>
 <summary><b>배포 파일 만들기</b> (관리자용)</summary>
