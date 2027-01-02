@@ -204,8 +204,9 @@ open build/MatchaMusic.app --args --demo
 1. `Resources/en.lproj`를 더할 언어의 폴더로 복사합니다. 예를 들면 `Resources/ja.lproj`입니다.
 2. `Localizable.strings`, `Localizable.stringsdict`(복수형), `InfoPlist.strings`의 값을 번역합니다.
 3. `scripts/build-app.sh`를 실행합니다. 빠진 것이 있으면 멈추고 알려 줍니다.
+4. `scripts/pictures.sh ja build/pictures-ja`를 실행하고, 만들어진 그림에서 글이 잘린 곳이 없는지 봅니다.
 
-Mac의 언어를 바꾸지 않고 보려면 이렇게 엽니다.
+Mac의 언어를 바꾸지 않고 앱에서 보려면 이렇게 엽니다.
 
 ```sh
 open build/MatchaMusic.app --args --demo -AppleLanguages '(ja)'

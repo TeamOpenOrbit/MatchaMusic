@@ -101,7 +101,7 @@ The gear button on the stage, or **Settings…** in the menu, opens the settings
 | Light | On or off, thickness, glow, brightness, color, motion, frame rate |
 | Lyrics | Style, font, size, text color, box shape and color, icons, timing |
 | Displays | Which displays show the light and lyrics |
-| General | Keep Display On, Open at Login, automatic update checks |
+| General | Keep Awake (the display stays on), Open at Login, automatic update checks |
 
 ### Troubleshooting
 
@@ -207,8 +207,9 @@ The Korean sentences in the code are the translation keys.
 1. Copy `Resources/en.lproj` to a folder for your language, for example `Resources/ja.lproj`.
 2. Translate the values in `Localizable.strings`, `Localizable.stringsdict` (plurals), and `InfoPlist.strings`.
 3. Run `scripts/build-app.sh`. If anything is missing, it stops and lists it.
+4. Run `scripts/pictures.sh ja build/pictures-ja` and look through the pictures for text that doesn't fit.
 
-To see it without changing your Mac's language:
+To see it in the app without changing your Mac's language:
 
 ```sh
 open build/MatchaMusic.app --args --demo -AppleLanguages '(ja)'
