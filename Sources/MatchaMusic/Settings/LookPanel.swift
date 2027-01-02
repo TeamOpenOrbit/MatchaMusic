@@ -294,7 +294,12 @@ final class LookPanel: NSPanel {
 		add(page, slider("굵기", \.thickness, Look.thicknesses) { 1 })
 		add(page, slider("번짐", \.glow, Look.glows) { 1 })
 		add(page, slider("밝기", \.brightness, Look.brightnesses) { 1 })
-		add(page, popUp("색", \.lightColors, [(String(localized: "앨범 색 띠"), .band), (String(localized: "앨범 두 색"), .two), (String(localized: "직접 고르기"), .custom)], automatic: .band))
+		add(page, popUp(
+			"색", \.lightColors,
+			[
+				(String(localized: "앨범 색 띠"), .band), (String(localized: "앨범 두 색"), .two),
+				(String(localized: "직접 고르기"), .custom),
+			], automatic: .band))
 		let first = color("첫째 색", \.color1) { [unowned self] in album[0] }
 		let second = color("둘째 색", \.color2) { .zero }
 		let dark = note("둘째 색이 검정이면 첫째 색 띠만 돕니다.")
@@ -427,8 +432,9 @@ final class LookPanel: NSPanel {
 		add(page, offset("출력 장치", spoken: "출력 장치 가사 시간", \.outputOffsets) { [unowned self] in looks.output?.id })
 		let device = note()
 		add(page, device)
-		refreshers.append { [unowned self] in device.stringValue =
-				looks.output.map { String(localized: "지금 출력: \($0.name)") } ?? String(localized: "출력 장치를 찾지 못했습니다.") }
+		refreshers.append { [unowned self] in
+			device.stringValue = looks.output.map { String(localized: "지금 출력: \($0.name)") } ?? String(localized: "출력 장치를 찾지 못했습니다.")
+		}
 		add(page, note("무대에서 ← → 키로도 0.1초씩 맞춥니다. Shift를 함께 누르면 출력 장치에 맞춥니다."))
 	}
 
