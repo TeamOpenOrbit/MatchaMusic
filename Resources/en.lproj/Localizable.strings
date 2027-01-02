@@ -1,0 +1,215 @@
+/* The keys are the Korean texts in the code; the build checks this file against them (scripts/strings.py).
+   For another language, copy this folder to e.g. ja.lproj and translate the right-hand sides. */
+
+/* Menu bar */
+"MatchaMusic" = "MatchaMusic";
+"음악 앱 확인 중" = "Checking Music…";
+"음악 앱 연결 전" = "Music Not Connected";
+"음악 앱이 꺼져 있음" = "Music Isn’t Open";
+"재생 중인 곡 없음" = "Nothing Playing";
+"권한 필요" = "Permission Needed";
+"자동화 설정 열기" = "Open Automation Settings";
+"무대 열기" = "Open Stage";
+"설정…" = "Settings…";
+"테두리 빛" = "Edge Light";
+"빛 프레임" = "Light Frame Rate";
+"초당 %lld프레임" = "%lld fps";
+"새 버전 %@ 받기…" = "Get Version %@…";
+"처음 안내 보기" = "Show Welcome Guide";
+"MatchaMusic 종료" = "Quit MatchaMusic";
+
+/* Stage: messages */
+"음악 앱이 꺼져 있습니다" = "Music isn’t open";
+"음악 앱을 열고 노래를 틀면 무대가 시작됩니다." = "Open Music and play a song to start the stage.";
+"음악 앱을 읽을 권한이 필요합니다" = "MatchaMusic needs permission to read Music";
+"1. 아래 버튼으로 시스템 설정을 엽니다.\n2. 자동화에서 MatchaMusic의 ‘음악’을 켭니다.\n3. 켜면 이 화면이 저절로 바뀝니다." = "1. Open System Settings with the button below.\n2. Under Automation, turn on “Music” for MatchaMusic.\n3. This screen then changes by itself.";
+"제목 없는 곡" = "Untitled Song";
+"음악 앱을 확인하고 있습니다" = "Checking Music";
+"재생 중인 곡이 없습니다" = "Nothing is playing";
+"음악 앱에서 노래를 틀면 무대가 열립니다." = "Play a song in Music to open the stage.";
+
+/* Stage: buttons */
+"재생" = "Play";
+"일시정지" = "Pause";
+"15초 뒤로" = "Back 15 Seconds";
+"15초 앞으로" = "Forward 15 Seconds";
+"이전 곡" = "Previous Song";
+"다음 곡" = "Next Song";
+"플레이리스트" = "Playlists";
+"플레이리스트를 불러오지 못했습니다" = "Couldn’t load playlists";
+"플레이리스트가 없습니다" = "No playlists";
+"테두리 빛 끄기" = "Turn Off Edge Light";
+"테두리 빛 켜기" = "Turn On Edge Light";
+"가사 스타일" = "Lyric Style";
+"설정" = "Settings";
+"시계 장면" = "Clock Scene";
+"시계 장면 끝내기" = "Exit Clock Scene";
+"전체 화면" = "Full Screen";
+"전체 화면 끝내기" = "Exit Full Screen";
+"음악 앱 열기" = "Open Music";
+"시스템 설정 열기" = "Open System Settings";
+"무대로 돌아가기" = "Back to Stage";
+
+/* Stage: the note after an arrow key, and what else it shows */
+"가사 %.1f초 빠르게" = "Lyrics %.1f s earlier";
+"가사 %.1f초 늦게" = "Lyrics %.1f s later";
+"가사 시간 원래대로" = "Lyric timing reset";
+"모든 곡 가사 %.1f초 빠르게" = "All songs’ lyrics %.1f s earlier";
+"모든 곡 가사 %.1f초 늦게" = "All songs’ lyrics %.1f s later";
+"모든 곡 가사 시간 원래대로" = "All songs’ lyric timing reset";
+"MatchaMusic 가사" = "MatchaMusic Lyrics";
+"무대나 시계를 보여 주는 중" = "Showing the stage or the clock";
+
+/* Settings: tabs and the whole panel */
+"빛" = "Light";
+"가사" = "Lyrics";
+"화면" = "Displays";
+"일반" = "General";
+"설정 묶음" = "Settings Sections";
+"자동" = "Auto";
+"%@ 자동으로" = "Reset %@ to Auto";
+"모두 처음으로" = "Reset All";
+"모든 설정을 처음으로 되돌릴까요?" = "Reset all settings?";
+"고른 색과 모양, 곡마다 맞춘 가사 시간이 모두 지워집니다." = "The colors and shapes you chose and the lyric timing you set for each song will be erased.";
+"처음으로" = "Reset";
+"취소" = "Cancel";
+
+/* Settings: Light */
+"움직임" = "Motion";
+"음악에 맞춤" = "To Music";
+"천천히" = "Slow";
+"멈춤" = "Still";
+"‘동작 줄이기’가 켜져 있어 빛은 움직이지 않습니다." = "The light stays still because “Reduce Motion” is on.";
+"박자에 맞추려면 음악 앱의 소리를 들어야 합니다. 아래 버튼을 누르면 노래가 나올 때 macOS가 허용을 묻고, 그전에는 일정한 속도로 돕니다." = "To follow the beat, the app has to hear Music. Click the button below, and macOS asks you to allow it when a song plays. Until then, the light circles at a steady speed.";
+"음악 듣기 시작" = "Start Listening";
+"음악 앱의 소리가 들어오지 않아 일정한 속도로 돕니다. 허용하지 않았다면 시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음의 ‘시스템 오디오 녹음만’에서 MatchaMusic을 켜 주세요." = "No sound is coming from Music, so the light circles at a steady speed. If you didn’t allow it, turn on MatchaMusic under “System Audio Recording Only” in System Settings > Privacy & Security > Screen & System Audio Recording.";
+"굵기" = "Thickness";
+"번짐" = "Glow";
+"밝기" = "Brightness";
+"색" = "Color";
+"앨범 색 띠" = "Album Color Band";
+"앨범 두 색" = "Two Album Colors";
+"직접 고르기" = "Custom";
+"첫째 색" = "First Color";
+"둘째 색" = "Second Color";
+"둘째 색이 검정이면 첫째 색 띠만 돕니다." = "With black as the second color, only the first one circles.";
+"노치 맞춤" = "Follow Notch";
+"노치가 있는 화면이 없어 달라지지 않습니다." = "This changes nothing, because no display has a notch.";
+"프레임" = "Frame Rate";
+"초당 30" = "30 fps";
+"초당 60" = "60 fps";
+"60은 더 부드럽고, 30은 CPU를 덜 씁니다." = "60 is smoother, and 30 uses less CPU.";
+
+/* Settings: Lyrics */
+"스타일" = "Style";
+"스택" = "Stack";
+"휜 스택" = "Bent Stack";
+"별자리" = "Constellation";
+/* the words on the style cards, sung one after another: five, with spaces between them */
+"달빛 아래 천천히 걷는 밤" = "Tonight we slowly walk home";
+"글꼴" = "Font";
+"크기" = "Size";
+"100%보다 크면 가사 자리가 오른쪽으로 넓어지고, 스택은 세 줄까지만 쌓습니다." = "Above 100%, the lyrics area widens to the right, and Stack piles up at most three lines.";
+"글자색" = "Text Color";
+"지금 단어" = "Current Word";
+"지난 단어" = "Past Words";
+"불투명도" = "Opacity";
+"지금 단어 불투명도" = "Current Word Opacity";
+"지난 단어 불투명도" = "Past Words Opacity";
+"상자 위에서 읽히도록 지금 단어를 검정으로 바꿔 씁니다." = "The current word is black, so it stays readable on the box.";
+"상자 위에서 읽히도록 지금 단어를 흰색으로 바꿔 씁니다." = "The current word is white, so it stays readable on the box.";
+"검은 배경에서 읽히도록 지금 단어 색을 밝게 고쳤습니다." = "The current word is brightened to stay readable on black.";
+"검은 배경에서 읽히도록 지난 단어 색을 밝게 고쳤습니다." = "Past words are brightened to stay readable on black.";
+"상자" = "Box";
+"모양" = "Shape";
+"기본" = "Plain";
+"번개" = "Bolt";
+"폭발" = "Burst";
+"왕관" = "Crown";
+"톱니" = "Teeth";
+"구름" = "Cloud";
+"티켓" = "Ticket";
+"기울임" = "Slant";
+"깎임" = "Bevel";
+"오목" = "Scoop";
+"상자 색" = "Box Color";
+"상자 불투명도" = "Box Opacity";
+"모서리" = "Corners";
+"모서리 곡률" = "Corner Roundness";
+"이 모양은 모서리가 정해져 있습니다." = "This shape’s corners are fixed.";
+"아이콘" = "Icons";
+"켬" = "On";
+"끔" = "Off";
+"뒤에 크게" = "Behind";
+"시간 맞추기" = "Timing";
+"이 곡" = "This Song";
+"이 곡 가사 시간" = "This Song’s Lyric Timing";
+"출력 장치" = "Output Device";
+"출력 장치 가사 시간" = "Output Device’s Lyric Timing";
+"0초" = "0 s";
+"%+.1f초" = "%+.1f s";
+"지금 출력: %@" = "Current output: %@";
+"출력 장치를 찾지 못했습니다." = "No output device found.";
+"무대에서 ← → 키로도 0.1초씩 맞춥니다. Shift를 함께 누르면 출력 장치에 맞춥니다." = "On the stage, the ← → keys also move the lyrics by 0.1 s. Hold Shift to set it for the output device.";
+
+/* Settings: Displays */
+"빛을 띄울 화면" = "Displays for Light";
+"%@에 빛 띄우기" = "Show light on %@";
+"자동은 모든 화면입니다." = "Auto means every display.";
+"가사를 띄울 화면" = "Displays for Lyrics";
+"%@에 가사 띄우기" = "Show lyrics on %@";
+"자동은 무대가 있는 화면입니다. 다른 화면을 함께 고르면 그 화면에는 가사만 띄웁니다. 무대의 화면을 빼면 무대에는 앨범 아트만 남습니다." = "Auto means the display the stage is on. Other displays you add show only the lyrics. If you leave out the stage’s display, the stage shows only the album art.";
+
+/* Settings: General */
+"화면 켜 두기" = "Keep Awake";
+"음악이 재생되는 동안과 시계 장면이 보이는 동안 화면이 꺼지지 않습니다." = "The display stays on while music plays and while the clock scene is showing.";
+"로그인 때 열기" = "Open at Login";
+"로그인할 때 열기" = "Open at Login";
+"로그인 항목을 바꾸지 못했습니다. 응용 프로그램 폴더에 있는 앱에서 켜 주세요." = "Couldn’t change the login item. Turn it on in the copy of the app in the Applications folder.";
+"업데이트" = "Updates";
+"자동 확인" = "Auto Check";
+"업데이트 자동 확인" = "Check for Updates Automatically";
+"지금 확인" = "Check Now";
+"업데이트 지금 확인" = "Check for Updates Now";
+"새 버전 %@이 있습니다. 메뉴 막대에서 받습니다." = "Version %@ is available. Get it from the menu bar.";
+"새 버전이 없습니다." = "There’s no new version.";
+"확인하지 못했습니다. 잠시 뒤 다시 해 보세요." = "Couldn’t check. Try again in a little while.";
+
+/* Welcome window */
+"MatchaMusic 시작하기" = "Getting Started with MatchaMusic";
+"다음" = "Next";
+"나중에" = "Not Now";
+"시작하기" = "Get Started";
+
+"응용 프로그램 폴더로 옮겨 주세요" = "Move to the Applications folder";
+"지금은 디스크 이미지나 다운로드 폴더에서 실행 중입니다.\n디스크 이미지를 추출하면 앱도 사라지고,\n다운로드 폴더에 두면 업데이트할 때 헷갈립니다." = "The app is running from a disk image or from Downloads.\nEjecting the disk image takes the app with it,\nand a copy left in Downloads makes updates confusing.";
+"아래 버튼으로 앱을 끕니다." = "Quit the app with the button below.";
+"MatchaMusic을 응용 프로그램 폴더로 끌어다 놓습니다." = "Drag MatchaMusic to the Applications folder.";
+"응용 프로그램 폴더에서 다시 엽니다." = "Open it again from the Applications folder.";
+"여기서 계속하기" = "Continue Here";
+
+"MatchaMusic에 오신 것을 환영합니다" = "Welcome to MatchaMusic";
+"Apple Music을 틀면 화면 테두리에 앨범 색 빛이 돌고,\n가사가 노래에 맞춰 움직입니다.\n\n지금 화면 가장자리에 켜진 빛이 그 빛입니다." = "Play Apple Music, and light in the album’s colors\ngoes around your screen while the lyrics move along.\n\nThe light at the edges of your screen right now is that light.";
+"Apple Music을 틀면 화면 테두리에 앨범 색 빛이 돌고,\n가사가 노래에 맞춰 움직입니다.\n\n지금은 테두리 빛이 꺼져 있습니다. 메뉴 막대에서 켭니다." = "Play Apple Music, and light in the album’s colors\ngoes around your screen while the lyrics move along.\n\nThe edge light is off now. Turn it on from the menu bar.";
+
+"음악 앱을 연결합니다" = "Connect the Music app";
+"버튼을 누르면 macOS가 MatchaMusic이 ‘음악’ 앱을\n제어해도 되는지 묻습니다. ‘허용’을 눌러 주세요.\n\n지금 곡의 이름, 재생 위치, 앨범 아트를 읽고,\n재생 버튼이나 플레이리스트를 누를 때만 음악을 조작합니다.\n소리 권한은 설정에서 켤 때만 따로 묻습니다." = "When you click the button, macOS asks whether\nMatchaMusic may control “Music.” Click “Allow.”\n\nIt reads the song’s title, position and album art,\nand controls Music only when you press play or pick a playlist.\nIt asks to hear the sound only if you turn that on in Settings.";
+"음악 앱 연결" = "Connect Music";
+
+"‘허용’을 눌러 주세요" = "Click “Allow”";
+"macOS가 띄운 창에서 ‘허용’을 누르면\n이 화면이 저절로 넘어갑니다." = "Click “Allow” in the window from macOS,\nand this screen moves on by itself.";
+
+"음악 앱을 열어야 연결할 수 있습니다.\n처음이면 macOS가 권한을 묻습니다. ‘허용’을 눌러 주세요." = "Open Music to connect.\nThe first time, macOS asks for permission. Click “Allow.”";
+
+"음악 앱 권한이 꺼져 있습니다" = "Permission for Music is off";
+"권한이 없으면 곡과 가사를 보여 줄 수 없습니다." = "Without it, MatchaMusic can’t show songs or lyrics.";
+"아래 버튼으로 시스템 설정을 엽니다." = "Open System Settings with the button below.";
+"자동화에서 MatchaMusic의 ‘음악’을 켭니다." = "Under Automation, turn on “Music” for MatchaMusic.";
+"켜면 이 화면이 저절로 바뀝니다." = "This screen then changes by itself.";
+
+"연결했습니다" = "Connected";
+"지금 곡\n%@\n%@" = "Now playing\n%@\n%@";
+"음악 앱에서 노래를 틀면 바로 보입니다." = "Play a song in Music and it shows up right away.";
+
+"준비가 끝났습니다" = "You’re all set";
+"노래를 틀면 무대가 저절로 열립니다.\n\n메뉴 막대의 음표 아이콘에서 무대를 다시 열고,\n빛을 끄고, 이 안내를 다시 볼 수 있습니다.\n\nSpace 재생·일시정지   F 전체 화면   Esc 무대에서 나가기" = "Play a song, and the stage opens by itself.\n\nFrom the music note in the menu bar, you can reopen the stage,\nturn off the light and see this guide again.\n\nSpace play/pause   F full screen   Esc leave the stage";

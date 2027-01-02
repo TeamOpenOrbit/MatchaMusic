@@ -10,7 +10,12 @@ version=${1:-0.0.0}
 app=build/MatchaMusic.app
 archs=(--arch arm64 --arch x86_64)
 
-swift build -c release --product MatchaMusic "${archs[@]}"
+# the compiler lists the texts to translate as it goes. The list is kept inside .build, because only
+# recompiled files are written again
+texts=$PWD/.build/stringsdata
+mkdir -p "$texts"
+swift build -c release --product MatchaMusic "${archs[@]}" \
+	-Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$texts"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release "${archs[@]}" --show-bin-path)/MatchaMusic" "$app/Contents/MacOS/"
@@ -22,6 +27,7 @@ if strings - "$app/Contents/MacOS/MatchaMusic" | grep -F "$HOME"; then
 fi
 cp Resources/Info.plist "$app/Contents/"
 cp -R Resources/*.lproj "$app/Contents/Resources/"
+python3 scripts/strings.py "$texts" "$app/Contents/Resources"
 # the glass icon, and a flat .icns for the macOS versions before it
 xcrun actool Resources/MatchaMusic.icon --compile "$app/Contents/Resources" --app-icon MatchaMusic \
 	--platform macosx --minimum-deployment-target 15.0 --output-partial-info-plist build/icon.plist --errors --warnings >build/icon.log || true
