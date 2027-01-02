@@ -1,218 +1,242 @@
 <div align="center">
 
-<img src="images/icon.png" alt="MatchaMusic 앱 아이콘" width="112">
+<img src="images/icon.png" alt="MatchaMusic app icon" width="112">
 
 # MatchaMusic
 
-**Apple Music을 틀면 모니터가 무대로 바뀌는 Mac 앱**
+**A Mac app that turns your display into a stage when you play Apple Music**
 
-화면 테두리에는 앨범 색 빛이 돌고, 가사는 노래에 맞춰 한 단어씩 쌓입니다.
+**English** · [한국어](README.ko.md)
 
-[시작하기](#시작하기) · [사용법](#사용법) · [권한과 개인정보](#권한과-개인정보) · [로드맵](#로드맵) · [개발하기](#개발하기)
+Light in the album's colors circles the edges of the screen, and the lyrics stack up word by word with the song.
 
-![macOS 15 이상](https://img.shields.io/badge/macOS-15%2B-111?logo=apple)
+[Getting started](#getting-started) · [Using it](#using-it) · [Permissions and privacy](#permissions-and-privacy) · [Roadmap](#roadmap) · [Development](#development)
+
+![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-111?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-[![MIT 라이선스](https://img.shields.io/badge/license-MIT-A8D470)](LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-A8D470)](LICENSE)
 
 </div>
 
-![분홍 앨범 아트 옆에 가사가 한 단어씩 쌓이고, 화면 테두리에 분홍 빛이 도는 무대](images/stage-berry.jpg)
+![The stage: lyrics stacking up word by word beside pink album art, with pink light circling the edges of the screen](images/stage-berry.jpg)
 
-**[최신 버전 내려받기](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest)** · 처음 한 번은 macOS가 막습니다. [여는 방법](#처음-열기)을 봐 주세요.
+**[Download the latest version](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest)** · macOS blocks it the first time. See [how to open it](#opening-it-the-first-time).
 
-## 소개
+## About
 
-밤에 음악을 틀어 두고 공부하거나 쉴 때, 모니터에 띄워 두고 바라보는 앱입니다. 노래를 틀면 무대가 저절로 열리고, 그 뒤로는 손댈 것이 없습니다.
+It's an app to leave up on your display and watch while you study or unwind with music at night. Play a song and the stage opens by itself, and there's nothing else you need to do.
 
-- **테두리 빛**: 앨범 아트에서 뽑은 색이 모든 화면의 가장자리를 돕니다. 다른 앱을 쓰는 동안에도 보이고, 클릭을 막지 않습니다.
-- **움직이는 가사**: 부르는 단어가 색 상자와 함께 나타나 아래에서부터 쌓입니다. 길게 부르는 단어는 크게 나오고, `비`나 `rain`처럼 뜻이 분명한 단어에는 아이콘이 붙습니다.
-- **앨범 아트 무대**: 간주가 길거나 가사가 없는 곡에서는 앨범 아트가 화면 가운데로 옵니다.
-- **시계 장면**: Mac의 잠금 화면처럼 큰 시계가 뜨고, 가사가 그 뒤의 배경화면처럼 흐릅니다. 노래가 없어도 시계가 보이는 동안에는 화면이 꺼지지 않고, Mac을 덮으면 함께 꺼집니다.
-- **방해하지 않는 창**: 무대가 스스로 열릴 때 키보드 입력을 빼앗지 않습니다. 글을 쓰던 중이면 뒤에서 열립니다.
+- **Edge light**: Colors taken from the album art circle the edges of every display. The light stays visible while you use other apps, and it doesn't block clicks.
+- **Moving lyrics**: Each word appears in a colored box as it's sung, and the words stack up from the bottom. Long-held words come out bigger, and words with a clear meaning, like `rain` or `비` (Korean for rain), get an icon.
+- **Album art stage**: During a long instrumental break, or on a song without lyrics, the album art moves to the center of the screen.
+- **Clock scene**: A big clock appears, like the one on the Mac's lock screen, and the lyrics flow behind it like a wallpaper. Even with no song playing, the display stays on while the clock is showing, and it turns off when you close the Mac's lid.
+- **A window that stays out of the way**: When the stage opens by itself, it doesn't take your keyboard input. If you're typing, it opens in the back.
 
-무료이고, 계정과 광고가 없습니다.
+It's free, with no account and no ads.
 
-![주황 앨범 아트 옆에 한글 가사가 쌓인 무대](images/stage-lantern.jpg)
+The app is shown in Korean or English, following your Mac's language (English on Macs set to any other language). To change it for this app alone, use **System Settings > General > Language & Region > Applications**.
 
-<div align="center"><sub>그림 속 노래와 앨범 아트는 앱에 든 가상의 데모 곡입니다.</sub></div>
+![The stage with Korean lyrics stacked beside orange album art](images/stage-lantern.jpg)
 
-## 시작하기
+<div align="center"><sub>The songs and album art in the pictures are made-up demo tracks that come with the app.</sub></div>
 
-### 필요한 것
+## Getting started
 
-- macOS 15 이상의 Mac. Apple Silicon과 Intel용으로 빌드하지만, 실제로 실행해 본 것은 Apple Silicon의 macOS 27.3뿐입니다.
-- macOS 26에서는 보관함에 없는 곡을 읽지 못할 수 있습니다([Apple 개발자 포럼](https://developer.apple.com/forums/thread/798267)). 여기서 확인해 보지는 않았습니다.
-- Mac의 음악 앱(Apple Music)
-- 가사를 받을 인터넷 연결
+### What you need
 
-### 설치
+- A Mac with macOS 15 or later. The app is built for Apple Silicon and Intel, but it has only actually been run on macOS 27.3 on Apple Silicon.
+- On macOS 26 it may fail to read songs that aren't in your library ([Apple Developer Forums](https://developer.apple.com/forums/thread/798267)). This has not been verified here.
+- The Music app (Apple Music) on your Mac
+- An internet connection to get lyrics
 
-1. [릴리즈 페이지](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest)에서 `MatchaMusic-버전.dmg`를 받습니다.
-2. DMG를 열고 MatchaMusic을 Applications(응용 프로그램) 폴더로 끌어다 놓습니다. DMG 안에서 바로 열지 말고 먼저 옮겨 주세요.
-3. 응용 프로그램 폴더에서 MatchaMusic을 엽니다.
+### Install
 
-### 처음 열기
+1. Download `MatchaMusic-<version>.dmg` from the [releases page](https://github.com/TeamOpenOrbit/MatchaMusic/releases/latest).
+2. Open the DMG and drag MatchaMusic to the Applications folder. Move it there first rather than opening it from inside the DMG.
+3. Open MatchaMusic from the Applications folder.
 
-Apple 공증을 받지 않은 앱이라 처음 한 번은 macOS가 막습니다. 이렇게 풉니다.
+<!-- The v0.1.0 release notes link to #처음-열기. Keep this anchor. -->
+<a id="처음-열기"></a>
 
-1. 경고 창에서 **완료**를 누릅니다. **휴지통으로 이동**은 누르지 않습니다.
-2. **시스템 설정 > 개인정보 보호 및 보안**을 열고 아래쪽 **보안**까지 내립니다.
-3. MatchaMusic 옆의 **그래도 열기**를 누릅니다. 버튼이 없으면 앱을 한 번 더 열어 봅니다. 앱을 열려고 한 뒤 약 1시간 동안만 보입니다.
-4. 다시 뜨는 창에서도 열기를 고르고, 암호를 물으면 Mac 로그인 암호를 넣습니다.
+### Opening it the first time
 
-자세한 설명은 Apple의 [알 수 없는 개발자의 Mac 앱 열기](https://support.apple.com/ko-kr/guide/mac-help/mh40616/mac)에 있습니다.
+The app isn't notarized by Apple, so macOS blocks it the first time. Here's how to get past that.
 
-앱이 열리면 안내 창이 뜹니다. **음악 앱 연결**을 누르고, macOS가 물으면 **허용**합니다. 이제 노래를 틀면 무대가 열립니다.
+1. In the warning, click **Done**. Don't click **Move to Trash**.
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Click **Open Anyway** next to MatchaMusic. If the button isn't there, try opening the app once more. It only shows for about an hour after you try to open the app.
+4. In the window that appears again, choose to open it, and if you're asked for a password, enter your Mac login password.
 
-## 사용법
+Apple explains this in [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 
-무대는 노래를 틀면 저절로 열립니다. 3초 동안 마우스와 키보드를 쓰지 않으면 버튼이 사라지고, 마우스를 움직이면 다시 나옵니다.
+When the app opens, a welcome window appears. Click **Connect Music**, and click **Allow** when macOS asks. Now play a song and the stage opens.
 
-| 키 | 하는 일 |
+## Using it
+
+The stage opens by itself when you play a song. The buttons disappear after 3 seconds without mouse or keyboard input, and come back when you move the mouse.
+
+| Key | What it does |
 |---|---|
-| `Space` | 재생, 일시정지 |
-| `F` | 전체 화면 |
-| `C` | 시계 장면 켜고 끄기 |
-| `Esc` | 무대에서 나가기. 다음 곡에서 다시 열립니다. 시계 장면에서는 무대로 돌아갑니다 |
-| `←`, `→` | 이 곡의 가사를 0.1초씩 맞추기. `Shift`를 함께 누르면 지금 출력 장치에 맞춥니다 |
-| `Tab`, `Shift`+`Tab` | 버튼 고르기 |
-| `⌘W` | 창 닫기 |
+| `Space` | Play or pause |
+| `F` | Full screen |
+| `C` | Turn the clock scene on or off |
+| `Esc` | Leave the stage. It opens again with the next song. In the clock scene, go back to the stage |
+| `←`, `→` | Adjust this song's lyric timing by 0.1 seconds. Hold `Shift` to adjust for the current output device |
+| `Tab`, `Shift`+`Tab` | Move between buttons |
+| `⌘W` | Close the window |
 
-메뉴 막대의 음표 아이콘에서는 이런 일을 합니다.
+From the note icon in the menu bar you can:
 
-- 무대 열기
-- 테두리 빛 켜고 끄기
-- 빛 프레임 고르기: 초당 60프레임이 더 부드럽고, 30프레임(기본)은 CPU를 절반쯤 씁니다.
-- 처음 안내 다시 보기
+- Open the stage
+- Turn the edge light on or off
+- Choose the light frame rate: 60 fps is smoother, and 30 fps (the default) uses about half as much CPU.
+- Show the welcome guide again
 
-### 꾸미기
+### Making it yours
 
-무대의 톱니 버튼이나 메뉴의 **설정…**을 누르면 설정 패널이 열립니다. 바꾸는 즉시 화면에 나타나고, 줄마다 있는 **자동**을 누르면 앨범에 맞춘 값으로 돌아갑니다.
+The gear button on the stage, or **Settings…** in the menu, opens the settings panel. Changes show on screen right away, and the **Auto** button on each row goes back to the value matched to the album.
 
-| 묶음 | 바꿀 수 있는 것 |
+| Tab | What you can change |
 |---|---|
-| 빛 | 켜고 끄기, 굵기, 번짐, 밝기, 색, 움직임, 프레임 |
-| 가사 | 스타일, 글꼴, 크기, 글자색, 상자 모양과 색, 아이콘, 시간 맞추기 |
-| 화면 | 빛과 가사를 띄울 모니터 |
-| 일반 | 화면 켜 두기, 로그인 때 열기, 새 버전 자동 확인 |
+| Light | On or off, thickness, glow, brightness, color, motion, frame rate |
+| Lyrics | Style, font, size, text color, box shape and color, icons, timing |
+| Displays | Which displays show the light and lyrics |
+| General | Keep Awake (the display stays on), Open at Login, automatic update checks |
 
-### 잘 안 될 때
+### Troubleshooting
 
-| 증상 | 해결 |
+| Problem | Fix |
 |---|---|
-| 곡이 나오지 않고 권한이 필요하다고 함 | **시스템 설정 > 개인정보 보호 및 보안 > 자동화 > MatchaMusic**에서 **음악**을 켭니다. |
-| 빛이 박자를 타지 않고 일정하게 돎 | 설정의 **빛**에서 **음악 듣기 시작**을 누릅니다. 허용을 껐다면 **시스템 설정 > 개인정보 보호 및 보안 > 화면 및 시스템 오디오 녹음**의 **시스템 오디오 녹음만**에서 MatchaMusic을 켭니다. |
-| 가사 대신 앨범 아트만 나옴 | [LRCLIB](https://lrclib.net)에 시간 정보가 있는 가사가 없는 곡입니다. 인터넷이 끊겼다면 15초마다 다시 시도합니다. |
-| 단어가 노래와 조금 어긋남 | 가사에 줄 시간만 있으면 단어 시간은 음절 수로 추정합니다. 무대에서 `←`, `→`로 맞추면 다음에도 기억합니다. |
+| No song shows up, and it says permission is needed | In **System Settings > Privacy & Security > Automation > MatchaMusic**, turn on **Music**. |
+| The light turns at a steady pace instead of following the beat | Click **Start Listening** in the **Light** tab of Settings. If you turned permission off, go to **System Settings > Privacy & Security > Screen & System Audio Recording** and turn on MatchaMusic under **System Audio Recording Only**. |
+| Only the album art shows, with no lyrics | [LRCLIB](https://lrclib.net) has no time-synced lyrics for the song. If your internet connection is down, the app tries again every 15 seconds. |
+| Words are slightly out of step with the song | When the lyrics only have line times, word times are estimated from syllable counts. Adjust with `←` and `→` on the stage, and the app remembers it next time. |
 
-### 업데이트
+### Updates
 
-새 버전이 나오면 메뉴에 **새 버전 받기**가 생깁니다. 앱이 스스로 내려받거나 설치하지는 않습니다.
+When a new version is out, **Get Version 1.2.0…** (with the new version's number) appears in the menu. The app doesn't download or install anything by itself.
 
-1. 메뉴에서 **MatchaMusic 종료**를 누릅니다.
-2. 새 DMG를 받아 응용 프로그램 폴더의 앱을 바꿉니다.
-3. 새 버전도 처음 한 번은 막히므로 [처음 열기](#처음-열기)를 다시 따라 합니다.
+1. Choose **Quit MatchaMusic** from the menu.
+2. Download the new DMG and replace the app in the Applications folder.
+3. The new version is also blocked the first time, so follow [Opening it the first time](#opening-it-the-first-time) again.
 
 <details>
-<summary><b>지우기</b></summary>
+<summary><b>Uninstall</b></summary>
 
 <br>
 
-메뉴에서 앱을 종료하고 응용 프로그램 폴더의 MatchaMusic을 휴지통에 버립니다. 남은 설정까지 지우려면 터미널에서 아래 명령을 실행합니다. 되돌릴 수 없습니다.
+Quit the app from the menu and move MatchaMusic from the Applications folder to the Trash. To remove what's left, including your settings, run the commands below in Terminal. This can't be undone.
 
-| 남는 것 | 지우는 명령 |
+| What's left | Command to remove it |
 |---|---|
-| 설정 | `defaults delete io.github.teamopenorbit.matchamusic` |
-| 그래픽 캐시 | `rm -rf "$(getconf DARWIN_USER_CACHE_DIR)io.github.teamopenorbit.matchamusic"` |
-| 음악 앱 권한 기록 | `tccutil reset AppleEvents io.github.teamopenorbit.matchamusic` |
-| 소리 권한 기록 | `tccutil reset AudioCapture io.github.teamopenorbit.matchamusic` |
+| Settings | `defaults delete io.github.teamopenorbit.matchamusic` |
+| Graphics cache | `rm -rf "$(getconf DARWIN_USER_CACHE_DIR)io.github.teamopenorbit.matchamusic"` |
+| Music app permission record | `tccutil reset AppleEvents io.github.teamopenorbit.matchamusic` |
+| Audio permission record | `tccutil reset AudioCapture io.github.teamopenorbit.matchamusic` |
 
 </details>
 
-## 권한과 개인정보
+## Permissions and privacy
 
-macOS 권한은 두 가지를 묻습니다.
+macOS asks for two permissions.
 
-| 권한 | 언제 묻나 | 쓰는 곳 |
+| Permission | When it asks | What it's for |
 |---|---|---|
-| 자동화 > 음악 | 음악 앱을 연결할 때 | 지금 곡의 정보, 재생 위치, 앨범 아트, 플레이리스트 읽기. 음악을 조작하는 것은 버튼, 단축키, 플레이리스트를 누를 때뿐입니다. |
-| 시스템 오디오 녹음 | 설정의 **빛**에서 **음악 듣기 시작**을 누른 뒤 | 테두리 빛을 박자에 맞추기. 거절해도 빛은 일정한 속도로 돕니다. |
+| Automation > Music | When you connect the Music app | Reading the current song's information, playback position, album art, and your playlists. The app controls music only when you press a button, a shortcut key, or a playlist. |
+| System Audio Recording | After you click **Start Listening** in the **Light** tab of Settings | Matching the edge light to the beat. If you decline, the light still turns at a steady pace. |
 
-소리는 음악 앱의 것만 듣습니다. 마이크와 다른 앱의 소리는 듣지 않습니다. 노래가 나오고 빛이 음악에 맞춰 움직일 때만 듣고, 박자를 찾은 소리는 바로 버립니다. 저장하거나 보내지 않습니다.
+The only sound the app listens to is the Music app's. It doesn't listen to the microphone or to other apps. It listens only while a song is playing and the light is set to move to the music, and it throws the sound away as soon as it has found the beat. Nothing is saved or sent.
 
-인터넷으로 보내는 것은 두 가지입니다. 여느 웹 요청처럼 받는 쪽은 IP 주소를 알 수 있습니다.
+The app sends two things over the internet. As with any web request, the receiving end can see your IP address.
 
-| 받는 곳 | 언제 | 보내는 것 |
+| Sent to | When | What is sent |
 |---|---|---|
-| [LRCLIB](https://lrclib.net) (가사) | 무대가 열려 있고 곡이 바뀔 때 | 곡 제목, 가수, 앱 이름과 버전 |
-| GitHub (새 버전 확인) | 하루에 한 번까지, 그리고 설정에서 **지금 확인**을 누를 때 | 앱 이름 |
+| [LRCLIB](https://lrclib.net) (lyrics) | When the song changes while the stage is open | Song title, artist, app name and version |
+| GitHub (update check) | Up to once a day, and when you click **Check Now** in Settings | App name |
 
-사용 기록을 모으지 않고, 가사와 앨범 아트, 음원을 디스크에 저장하지 않습니다.
+The app collects no usage data, and it doesn't save lyrics, album art, or audio to disk.
 
-## 로드맵
+## Roadmap
 
-- [x] 앨범 색으로 도는 테두리 빛
-- [x] 앨범 아트와 단어별 가사 무대
-- [x] 처음 안내와 새 버전 알림
-- [x] 꾸미기: 빛, 색, 글꼴, 가사 상자 모양 고르기
-- [x] 첫 릴리즈
-- [x] 볼록 렌즈로 본 듯 휜 스택
-- [x] 별과 선으로 잇는 별자리 가사
-- [x] 음악의 박자에 맞춰 움직이는 빛
-- [x] 시계 장면
+- [x] Edge light that circles in the album's colors
+- [x] Stage with album art and word-by-word lyrics
+- [x] Welcome guide and new version notice
+- [x] Customizing: light, colors, font, and lyric box shape
+- [x] First release
+- [x] Bent stack, curved as if seen through a convex lens
+- [x] Constellation lyrics, joined by stars and lines
+- [x] Light that moves to the beat of the music
+- [x] Clock scene
 
-## 개발하기
+## Development
 
-### 직접 빌드하기
+### Build it yourself
 
-Xcode 26 이상이 필요합니다. 외부 라이브러리는 쓰지 않습니다.
+You need Xcode 26 or later. No third-party libraries are used.
 
 ```sh
 git clone https://github.com/TeamOpenOrbit/MatchaMusic.git
 cd MatchaMusic
-scripts/build-app.sh          # build/MatchaMusic.app을 만듭니다
-open build/MatchaMusic.app    # 앱을 엽니다
+scripts/build-app.sh          # builds build/MatchaMusic.app
+open build/MatchaMusic.app    # opens the app
 ```
 
-음악 앱과 권한 없이 가상의 곡으로 먼저 볼 수도 있습니다. 앱이 이미 떠 있으면 종료한 뒤 실행합니다.
+You can also try it first with made-up songs, without the Music app or any permissions. If the app is already running, quit it first.
 
 ```sh
 open build/MatchaMusic.app --args --demo
 ```
 
-직접 빌드한 앱은 임시로 서명됩니다. 그래서 다시 빌드하면 macOS가 권한을 또 물을 수 있습니다.
+An app you build yourself is ad hoc signed, so macOS may ask for the permissions again after you rebuild.
 
-### 구조
+### Layout
 
-| 폴더 | 내용 |
+| Folder | Contents |
 |---|---|
-| `Sources/MatchaCore` | 가사 해석, 단어 시간, 색, 배치 계산. 화면과 네트워크를 모릅니다 |
-| `Sources/MatchaMusic` | 음악 앱 연결, 가사 내려받기, 창, Metal로 그리기 |
-| `Tests` | 두 타깃의 테스트. `swift test`로 돌립니다 |
-| `scripts` | 앱 빌드, 서명 인증서와 DMG 만들기. `scripts/fixtures.mjs`는 테스트의 기대값을 만듭니다 |
+| `Sources/MatchaCore` | Lyric parsing, word timing, colors, and layout math. It knows nothing about the screen or the network |
+| `Sources/MatchaMusic` | The Music app connection, lyric downloads, windows, and drawing with Metal |
+| `Tests` | Tests for both targets. Run them with `swift test` |
+| `scripts` | Builds the app and makes the signing certificate and DMG. `scripts/fixtures.mjs` generates the expected values for the tests |
 
-가사의 위치는 모두 노래 시간만으로 계산합니다. 앞 프레임을 기억하지 않으므로 탐색하거나 일시정지해도 어긋남이 쌓이지 않습니다.
+Where the lyrics are is calculated from the song time alone. Nothing is remembered from the previous frame, so seeking or pausing never builds up drift.
+
+### Add a language
+
+The Korean sentences in the code are the translation keys.
+
+1. Copy `Resources/en.lproj` to a folder for your language, for example `Resources/ja.lproj`.
+2. Translate the values in `Localizable.strings`, `Localizable.stringsdict` (plurals), and `InfoPlist.strings`.
+3. Run `scripts/build-app.sh`. If anything is missing, it stops and lists it.
+4. Run `scripts/pictures.sh ja build/pictures-ja` and look through the pictures for text that doesn't fit.
+
+To see it in the app without changing your Mac's language:
+
+```sh
+open build/MatchaMusic.app --args --demo -AppleLanguages '(ja)'
+```
+
+Korean has no `Localizable.strings` to translate, because its text is in the code.
 
 <details>
-<summary><b>배포 파일 만들기</b> (관리자용)</summary>
+<summary><b>Make a release file</b> (for maintainers)</summary>
 
 <br>
 
-1. 처음 한 번만 `scripts/make-certificate.sh`로 서명 인증서를 만듭니다. 로그인 키체인에 `MatchaMusic Release`가 생깁니다.
-2. 키체인 접근에서 인증서와 개인 키를 `.p12`로 내보내 안전한 곳에 둡니다. 저장소에는 올리지 않습니다. macOS가 권한을 이 인증서에 묶어 기억하므로, 키를 잃으면 모든 사용자가 권한을 다시 허용해야 합니다.
-3. `scripts/release.sh 1.2.3`을 실행하면 `build/MatchaMusic-1.2.3.dmg`가 만들어집니다. 올리지는 않습니다.
-4. GitHub 릴리즈의 태그는 `v1.2.3` 모양으로 답니다. 앱이 이 태그로 새 버전을 알아봅니다.
+1. The first time only, make a signing certificate with `scripts/make-certificate.sh`. It adds `MatchaMusic Release` to your login keychain.
+2. In Keychain Access, export the certificate and private key as a `.p12` and keep it somewhere safe. Don't add it to the repository. macOS ties the permissions it remembers to this certificate, so if the key is lost, every user has to allow the permissions again.
+3. Run `scripts/release.sh 1.2.3` to make `build/MatchaMusic-1.2.3.dmg`. It doesn't upload it.
+4. Tag the GitHub release in the form `v1.2.3`. The app recognizes new versions by this tag.
 
 </details>
 
-### 기여와 문의
+### Contributing and contact
 
-버그, 질문, 제안은 [이슈](https://github.com/TeamOpenOrbit/MatchaMusic/issues)에 남겨 주세요. 버그라면 macOS 버전과 Mac 기종을 함께 적어 주시면 도움이 됩니다.
+Please post bugs, questions, and suggestions in [Issues](https://github.com/TeamOpenOrbit/MatchaMusic/issues). For a bug, it helps to include your macOS version and Mac model.
 
-코드를 고쳤다면 `swift test`가 통과하는지 확인하고 풀 리퀘스트를 보내 주세요. 실제 노래의 가사, 앨범 아트, 음원은 저장소에 넣지 않습니다. 테스트에는 직접 지은 문장을 씁니다.
+If you change the code, check that `swift test` passes and send a pull request. Don't add lyrics, album art, or audio from real songs to the repository. Tests use sentences written for them.
 
-[TeamOpenOrbit](https://github.com/TeamOpenOrbit)에서 만들고 관리합니다.
+Made and maintained by [TeamOpenOrbit](https://github.com/TeamOpenOrbit).
 
-## 라이선스와 감사
+## License and thanks
 
-[MIT 라이선스](LICENSE)로 공개합니다. 가사는 누구나 쓸 수 있게 열어 둔 [LRCLIB](https://lrclib.net)에서 받습니다.
+Released under the [MIT license](LICENSE). Lyrics come from [LRCLIB](https://lrclib.net), which is open for anyone to use.
