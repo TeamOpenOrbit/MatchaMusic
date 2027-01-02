@@ -5,9 +5,9 @@ extension LyricStyleKind {
 	/// `zoom` is for a style whose words are too small to make out on a card.
 	var card: (name: String, zoom: Double?) {
 		switch self {
-		case .stack: ("스택", nil)
-		case .bent: ("휜 스택", nil)
-		case .constellation: ("별자리", 2.2)
+		case .stack: (String(localized: "스택"), nil)
+		case .bent: (String(localized: "휜 스택"), nil)
+		case .constellation: (String(localized: "별자리"), 2.2)
 		}
 	}
 }
@@ -15,16 +15,16 @@ extension LyricStyleKind {
 extension BoxShape {
 	var name: String {
 		switch self {
-		case .plain: "기본"
-		case .bolt: "번개"
-		case .burst: "폭발"
-		case .crown: "왕관"
-		case .teeth: "톱니"
-		case .cloud: "구름"
-		case .ticket: "티켓"
-		case .slant: "기울임"
-		case .bevel: "깎임"
-		case .scoop: "오목"
+		case .plain: String(localized: "기본")
+		case .bolt: String(localized: "번개")
+		case .burst: String(localized: "폭발")
+		case .crown: String(localized: "왕관")
+		case .teeth: String(localized: "톱니")
+		case .cloud: String(localized: "구름")
+		case .ticket: String(localized: "티켓")
+		case .slant: String(localized: "기울임")
+		case .bevel: String(localized: "깎임")
+		case .scoop: String(localized: "오목")
 		}
 	}
 }
@@ -37,8 +37,11 @@ private func loop(_ parts: [(String, Double, Double)]) -> LyricSong {
 /// A choice drawn as it will look: a short lyric on the stage's own renderer, under its name. The words
 /// are drawn only while the card can be seen.
 final class CardButton: NSButton {
-	static let styleSong = loop([("달빛", 0.2, 0.45), ("아래", 0.7, 0.4), ("천천히", 1.2, 1.1), ("걷는", 2.4, 0.4), ("밤", 2.9, 0.9)])
-	static let shapeSong = loop([("가사", 0.3, 1.2)])
+	// one line for all five words, so that a translation can order them; the spaces part them
+	static let styleSong = loop(
+		zip(String(localized: "달빛 아래 천천히 걷는 밤").split(separator: " "), [(0.2, 0.45), (0.7, 0.4), (1.2, 1.1), (2.4, 0.4), (2.9, 0.9)])
+			.map { (String($0), $1.0, $1.1) })
+	static let shapeSong = loop([(String(localized: "가사"), 0.3, 1.2)])
 	private static let caption: CGFloat = 18
 
 	let preview: LyricView

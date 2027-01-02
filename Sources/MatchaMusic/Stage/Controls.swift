@@ -35,8 +35,16 @@ final class StageButton: NSButton {
 
 	@available(*, unavailable) required init?(coder: NSCoder) { nil }
 
+	private static func font(in height: CGFloat) -> NSFont { .systemFont(ofSize: height * 0.34, weight: .semibold) }
+
+	/// The width a pill needs for its text, with room for the round ends.
+	static func width(for text: String, height: CGFloat) -> CGFloat {
+		(text as NSString).size(withAttributes: [.font: font(in: height)]).width + height
+	}
+
 	/// `name` is what VoiceOver reads and the help tag says; `text` shows beside the symbol.
-	func show(_ symbol: String, name: String, text: String = "", fill: NSColor? = nil) {
+	func show(_ symbol: String, name: LocalizedStringResource, text: String = "", fill: NSColor? = nil) {
+		let name = String(localized: name)
 		self.fill = fill
 		toolTip = name
 		setAccessibilityLabel(name)
@@ -68,7 +76,7 @@ final class StageButton: NSButton {
 		imageHugsTitle = true
 		attributedTitle = NSAttributedString(
 			string: text.isEmpty || symbol.isEmpty ? text : " " + text,
-			attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.34, weight: .semibold), .foregroundColor: color])
+			attributes: [.font: Self.font(in: frame.height), .foregroundColor: color])
 	}
 
 	private func paint() {

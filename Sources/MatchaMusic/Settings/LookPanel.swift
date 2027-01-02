@@ -7,10 +7,10 @@ enum LookSection: CaseIterable {
 
 	var title: String {
 		switch self {
-		case .light: "빛"
-		case .words: "가사"
-		case .screens: "화면"
-		case .general: "일반"
+		case .light: String(localized: "빛")
+		case .words: String(localized: "가사")
+		case .screens: String(localized: "화면")
+		case .general: String(localized: "일반")
 		}
 	}
 }
@@ -38,10 +38,10 @@ struct PanelSystem {
 		reducesMotion: { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
 		confirmReset: { window, go in
 			let alert = NSAlert()
-			alert.messageText = "모든 설정을 처음으로 되돌릴까요?"
-			alert.informativeText = "고른 색과 모양, 곡마다 맞춘 가사 시간이 모두 지워집니다."
-			alert.addButton(withTitle: "처음으로").hasDestructiveAction = true
-			alert.addButton(withTitle: "취소")
+			alert.messageText = String(localized: "모든 설정을 처음으로 되돌릴까요?")
+			alert.informativeText = String(localized: "고른 색과 모양, 곡마다 맞춘 가사 시간이 모두 지워집니다.")
+			alert.addButton(withTitle: String(localized: "처음으로")).hasDestructiveAction = true
+			alert.addButton(withTitle: String(localized: "취소"))
 			guard let window else { return }
 			alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { go() } }
 		})
@@ -57,7 +57,7 @@ final class LookPanel: NSPanel {
 		super.init(
 			contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered,
 			defer: false)
-		title = "설정"
+		title = String(localized: "설정")
 		appearance = NSAppearance(named: .darkAqua)
 		isReleasedWhenClosed = false
 		hidesOnDeactivate = false
@@ -226,7 +226,7 @@ final class LookPanel: NSPanel {
 		NotificationCenter.default.addObserver(
 			self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
 
-		reset = NSButton(title: "모두 처음으로", target: nil, action: nil)
+		reset = NSButton(title: String(localized: "모두 처음으로"), target: nil, action: nil)
 		wire(reset) { [unowned self] in
 			system.confirmReset(window) { [weak self] in self?.resetAll() }
 		}
@@ -294,7 +294,7 @@ final class LookPanel: NSPanel {
 		add(page, slider("굵기", \.thickness, Look.thicknesses) { 1 })
 		add(page, slider("번짐", \.glow, Look.glows) { 1 })
 		add(page, slider("밝기", \.brightness, Look.brightnesses) { 1 })
-		add(page, popUp("색", \.lightColors, [("앨범 색 띠", .band), ("앨범 두 색", .two), ("직접 고르기", .custom)], automatic: .band))
+		add(page, popUp("색", \.lightColors, [(String(localized: "앨범 색 띠"), .band), (String(localized: "앨범 두 색"), .two), (String(localized: "직접 고르기"), .custom)], automatic: .band))
 		let first = color("첫째 색", \.color1) { [unowned self] in album[0] }
 		let second = color("둘째 색", \.color2) { .zero }
 		let dark = note("둘째 색이 검정이면 첫째 색 띠만 돕니다.")
@@ -312,7 +312,7 @@ final class LookPanel: NSPanel {
 	/// The way to the permission the beat needs, and what to do when nothing comes through.
 	private func fillListening(_ page: NSStackView, _ light: EdgeLight) {
 		let why = note("박자에 맞추려면 음악 앱의 소리를 들어야 합니다. 아래 버튼을 누르면 노래가 나올 때 macOS가 허용을 묻고, 그전에는 일정한 속도로 돕니다.")
-		let ask = NSButton(title: "음악 듣기 시작", target: nil, action: nil)
+		let ask = NSButton(title: String(localized: "음악 듣기 시작"), target: nil, action: nil)
 		wire(ask) { light.startListening() }
 		name(ask, "음악 듣기 시작")
 		let deaf = note(
@@ -363,17 +363,19 @@ final class LookPanel: NSPanel {
 		add(page, slider("불투명도", \.nowOpacity, Look.letterOpacities, spoken: "지금 단어 불투명도") { 1 })
 		add(page, color("지난 단어", \.past) { [unowned self] in automatic.past })
 		add(page, slider("불투명도", \.pastOpacity, Look.letterOpacities, spoken: "지난 단어 불투명도") { 1 })
-		let adjusted = note("")
+		let adjusted = note()
 		add(page, adjusted)
 		refreshers.append { [unowned self] in
 			let chosen = kind.chosen(album, looks.look)
 			var lines: [String] = []
 			if chosen.adjusted.contains(.onBox) {
-				let shade = chosen.colors.onBox == .zero ? "검정" : "흰색"
-				lines.append("상자 위에서 읽히도록 지금 단어를 \(shade)으로 바꿔 씁니다.")
+				lines.append(
+					chosen.colors.onBox == .zero
+						? String(localized: "상자 위에서 읽히도록 지금 단어를 검정으로 바꿔 씁니다.")
+						: String(localized: "상자 위에서 읽히도록 지금 단어를 흰색으로 바꿔 씁니다."))
 			}
-			if chosen.adjusted.contains(.current) { lines.append("검은 배경에서 읽히도록 지금 단어 색을 밝게 고쳤습니다.") }
-			if chosen.adjusted.contains(.past) { lines.append("검은 배경에서 읽히도록 지난 단어 색을 밝게 고쳤습니다.") }
+			if chosen.adjusted.contains(.current) { lines.append(String(localized: "검은 배경에서 읽히도록 지금 단어 색을 밝게 고쳤습니다.")) }
+			if chosen.adjusted.contains(.past) { lines.append(String(localized: "검은 배경에서 읽히도록 지난 단어 색을 밝게 고쳤습니다.")) }
 			adjusted.stringValue = lines.joined(separator: "\n")
 			adjusted.isHidden = lines.isEmpty
 		}
@@ -421,21 +423,22 @@ final class LookPanel: NSPanel {
 		add(page, segments("아이콘", \.icons, [("켬", .on), ("끔", .off), ("뒤에 크게", .behind)], automatic: .on))
 
 		add(page, header("시간 맞추기"))
-		add(page, offset("이 곡", \.songOffsets) { [unowned self] in track?.key })
-		add(page, offset("출력 장치", \.outputOffsets) { [unowned self] in looks.output?.id })
-		let device = note("")
+		add(page, offset("이 곡", spoken: "이 곡 가사 시간", \.songOffsets) { [unowned self] in track?.key })
+		add(page, offset("출력 장치", spoken: "출력 장치 가사 시간", \.outputOffsets) { [unowned self] in looks.output?.id })
+		let device = note()
 		add(page, device)
-		refreshers.append { [unowned self] in device.stringValue = looks.output.map { "지금 출력: \($0.name)" } ?? "출력 장치를 찾지 못했습니다." }
+		refreshers.append { [unowned self] in device.stringValue =
+				looks.output.map { String(localized: "지금 출력: \($0.name)") } ?? String(localized: "출력 장치를 찾지 못했습니다.") }
 		add(page, note("무대에서 ← → 키로도 0.1초씩 맞춥니다. Shift를 함께 누르면 출력 장치에 맞춥니다."))
 	}
 
 	private func fillScreens(_ page: NSStackView) {
 		add(page, header("빛을 띄울 화면", \.lightScreens))
-		add(page, screens("빛", \.lightScreens) { [unowned self] in builtFor.map(\.id) })
+		add(page, screens({ "\($0)에 빛 띄우기" }, \.lightScreens) { [unowned self] in builtFor.map(\.id) })
 		add(page, note("자동은 모든 화면입니다."))
 		add(page, header("가사를 띄울 화면", \.lyricScreens))
 		// the automatic one is wherever the stage is, which starts on the main display
-		add(page, screens("가사", \.lyricScreens) { [unowned self] in
+		add(page, screens({ "\($0)에 가사 띄우기" }, \.lyricScreens) { [unowned self] in
 			(window?.parent?.screen?.id ?? builtFor.first?.id).map { [$0] } ?? []
 		})
 		add(page, note("자동은 무대가 있는 화면입니다. 다른 화면을 함께 고르면 그 화면에는 가사만 띄웁니다. 무대의 화면을 빼면 무대에는 앨범 아트만 남습니다."))
@@ -473,11 +476,11 @@ final class LookPanel: NSPanel {
 		guard let updates else { return }
 		add(page, header("업데이트"))
 		add(page, toggle("자동 확인", \.checksUpdates, spoken: "업데이트 자동 확인") { true })
-		let now = NSButton(title: "지금 확인", target: nil, action: nil)
+		let now = NSButton(title: String(localized: "지금 확인"), target: nil, action: nil)
 		wire(now) { Task { await updates.check(asked: true) } }
 		name(now, "업데이트 지금 확인")
 		add(page, now)
-		let found = note("")
+		let found = note()
 		add(page, found)
 		refreshers.append {
 			found.stringValue = updates.note ?? ""
@@ -509,30 +512,31 @@ final class LookPanel: NSPanel {
 	}
 
 	/// What VoiceOver reads; some controls answer through their cell.
-	private func name(_ control: NSControl, _ text: String) {
+	private func name(_ control: NSControl, _ text: LocalizedStringResource) {
+		let text = String(localized: text)
 		control.setAccessibilityLabel(text)
 		control.cell?.setAccessibilityLabel(text)
 	}
 
-	private func automaticButton(_ setting: String, _ action: @escaping () -> Void) -> NSButton {
-		let button = NSButton(title: "자동", target: nil, action: nil)
+	private func automaticButton(_ setting: LocalizedStringResource, _ action: @escaping () -> Void) -> NSButton {
+		let button = NSButton(title: String(localized: "자동"), target: nil, action: nil)
 		button.controlSize = .small
 		button.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 		wire(button, action)
-		name(button, "\(setting) 자동으로")
+		name(button, "\(String(localized: setting)) 자동으로")
 		button.widthAnchor.constraint(equalToConstant: 48).isActive = true
 		return button
 	}
 
 	/// The button that hands one setting back to the song.
-	private func automaticButton<T>(_ setting: String, _ path: WritableKeyPath<Look, T?>) -> NSButton {
+	private func automaticButton<T>(_ setting: LocalizedStringResource, _ path: WritableKeyPath<Look, T?>) -> NSButton {
 		let button = automaticButton(setting) { [unowned self] in looks.change { $0[keyPath: path] = nil } }
 		refreshers.append { [unowned self] in button.isEnabled = looks.look[keyPath: path] != nil }
 		return button
 	}
 
-	private func line(_ title: String, _ control: NSView, _ back: NSView) -> NSStackView {
-		let label = NSTextField(labelWithString: title)
+	private func line(_ title: LocalizedStringResource, _ control: NSView, _ back: NSView) -> NSStackView {
+		let label = NSTextField(labelWithString: String(localized: title))
 		label.widthAnchor.constraint(equalToConstant: Self.nameWidth).isActive = true
 		let gap = NSView()
 		gap.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -544,14 +548,14 @@ final class LookPanel: NSPanel {
 		return row
 	}
 
-	private func header(_ title: String) -> NSTextField {
-		let label = NSTextField(labelWithString: title)
+	private func header(_ title: LocalizedStringResource) -> NSTextField {
+		let label = NSTextField(labelWithString: String(localized: title))
 		label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
 		label.setAccessibilityRole(.staticText)
 		return label
 	}
 
-	private func header<T>(_ title: String, _ path: WritableKeyPath<Look, T?>) -> NSStackView {
+	private func header<T>(_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, T?>) -> NSStackView {
 		let gap = NSView()
 		gap.setContentHuggingPriority(.init(1), for: .horizontal)
 		let row = NSStackView(views: [header(title), gap, automaticButton(title, path)])
@@ -559,8 +563,9 @@ final class LookPanel: NSPanel {
 		return row
 	}
 
-	private func note(_ text: String) -> NSTextField {
-		let label = NSTextField(wrappingLabelWithString: text)
+	/// Empty when the text comes later.
+	private func note(_ text: LocalizedStringResource? = nil) -> NSTextField {
+		let label = NSTextField(wrappingLabelWithString: text.map { String(localized: $0) } ?? "")
 		label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 		label.textColor = .secondaryLabelColor
 		label.isSelectable = false
@@ -571,7 +576,8 @@ final class LookPanel: NSPanel {
 	}
 
 	private func toggle(
-		_ title: String, _ path: WritableKeyPath<Look, Bool?>, spoken: String? = nil, automatic: @escaping () -> Bool
+		_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, Bool?>, spoken: LocalizedStringResource? = nil,
+		automatic: @escaping () -> Bool
 	) -> NSStackView {
 		let control = NSSwitch()
 		control.controlSize = .small
@@ -582,7 +588,8 @@ final class LookPanel: NSPanel {
 	}
 
 	private func slider(
-		_ title: String, _ path: WritableKeyPath<Look, Double?>, _ range: ClosedRange<Double>, spoken: String? = nil,
+		_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, Double?>, _ range: ClosedRange<Double>,
+		spoken: LocalizedStringResource? = nil,
 		automatic: @escaping () -> Double
 	) -> NSStackView {
 		let control = NSSlider(value: 1, minValue: range.lowerBound, maxValue: range.upperBound, target: nil, action: nil)
@@ -608,9 +615,10 @@ final class LookPanel: NSPanel {
 	}
 
 	private func segments<T: Equatable>(
-		_ title: String, _ path: WritableKeyPath<Look, T?>, _ options: [(String, T)], automatic: T
+		_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, T?>, _ options: [(LocalizedStringResource, T)],
+		automatic: T
 	) -> NSStackView {
-		let control = NSSegmentedControl(labels: options.map(\.0), trackingMode: .selectOne, target: nil, action: nil)
+		let control = NSSegmentedControl(labels: options.map { String(localized: $0.0) }, trackingMode: .selectOne, target: nil, action: nil)
 		control.segmentDistribution = .fillEqually
 		wire(control) { [unowned self] in looks.change { $0[keyPath: path] = options[control.selectedSegment].1 } }
 		name(control, title)
@@ -621,7 +629,7 @@ final class LookPanel: NSPanel {
 	}
 
 	private func popUp<T: Equatable>(
-		_ title: String, _ path: WritableKeyPath<Look, T?>, _ options: [(String, T)], automatic: T
+		_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, T?>, _ options: [(String, T)], automatic: T
 	) -> NSStackView {
 		let control = NSPopUpButton()
 		control.addItems(withTitles: options.map(\.0))
@@ -633,7 +641,7 @@ final class LookPanel: NSPanel {
 		return line(title, control, automaticButton(title, path))
 	}
 
-	private func color(_ title: String, _ path: WritableKeyPath<Look, RGB?>, automatic: @escaping () -> SIMD3<Float>) -> NSStackView {
+	private func color(_ title: LocalizedStringResource, _ path: WritableKeyPath<Look, RGB?>, automatic: @escaping () -> SIMD3<Float>) -> NSStackView {
 		let well = NSColorWell()
 		well.supportsAlpha = false
 		well.widthAnchor.constraint(equalToConstant: 44).isActive = true
@@ -655,7 +663,10 @@ final class LookPanel: NSPanel {
 		return line(title, well, automaticButton(title, path))
 	}
 
-	private func offset(_ title: String, _ path: WritableKeyPath<Look, [String: Int]>, key: @escaping () -> String?) -> NSStackView {
+	private func offset(
+		_ title: LocalizedStringResource, spoken: LocalizedStringResource, _ path: WritableKeyPath<Look, [String: Int]>,
+		key: @escaping () -> String?
+	) -> NSStackView {
 		let stepper = NSStepper()
 		stepper.minValue = Double(Look.offsets.lowerBound)
 		stepper.maxValue = Double(Look.offsets.upperBound)
@@ -667,8 +678,8 @@ final class LookPanel: NSPanel {
 			guard let key = key() else { return }
 			looks.change { $0[keyPath: path][key] = stepper.integerValue }
 		}
-		name(stepper, "\(title) 가사 시간")
-		let back = automaticButton("\(title) 가사 시간") { [unowned self] in
+		name(stepper, spoken)
+		let back = automaticButton(spoken) { [unowned self] in
 			guard let key = key() else { return }
 			looks.change { $0[keyPath: path][key] = nil }
 		}
@@ -677,7 +688,8 @@ final class LookPanel: NSPanel {
 			stepper.integerValue = tenths
 			stepper.isEnabled = key() != nil
 			back.isEnabled = tenths != 0
-			value.stringValue = tenths == 0 ? "0초" : String(format: "%+.1f초", Double(tenths) / 10)
+			value.stringValue =
+				tenths == 0 ? String(localized: "0초") : String(localized: "\(Double(tenths) / 10, specifier: "%+.1f")초")
 			stepper.setAccessibilityValueDescription(value.stringValue)
 		}
 		let both = NSStackView(views: [value, stepper])
@@ -685,7 +697,10 @@ final class LookPanel: NSPanel {
 	}
 
 	/// A box for every display; the last one stays ticked.
-	private func screens(_ what: String, _ path: WritableKeyPath<Look, [String]?>, automatic: @escaping () -> [String]) -> NSStackView {
+	private func screens(
+		_ spoken: @escaping (String) -> LocalizedStringResource, _ path: WritableKeyPath<Look, [String]?>,
+		automatic: @escaping () -> [String]
+	) -> NSStackView {
 		let list = column(spacing: 6)
 		for display in builtFor {
 			let box = NSButton(checkboxWithTitle: display.name, target: nil, action: nil)
@@ -697,7 +712,7 @@ final class LookPanel: NSPanel {
 				let away = (looks.look[keyPath: path] ?? []).filter { !ids.contains($0) }
 				if !chosen.isEmpty { looks.change { $0[keyPath: path] = ids.filter(chosen.contains) + away } }
 			}
-			name(box, "\(display.name)에 \(what) 띄우기")
+			name(box, spoken(display.name))
 			refreshers.append { [unowned self] in
 				let chosen = chosenScreens(looks.look[keyPath: path], of: builtFor.map(\.id), automatic: automatic())
 				box.state = chosen.contains(display.id) ? .on : .off

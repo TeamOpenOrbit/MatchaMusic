@@ -179,19 +179,20 @@ import MatchaCore
 		var symbol: String?
 		switch screen {
 		case .closed:
-			(name, detail, symbol) = ("음악 앱이 꺼져 있습니다", "음악 앱을 열고 노래를 틀면 무대가 시작됩니다.", "music.note")
+			(name, detail, symbol) = (
+				String(localized: "음악 앱이 꺼져 있습니다"), String(localized: "음악 앱을 열고 노래를 틀면 무대가 시작됩니다."), "music.note")
 		case .denied:
-			(name, symbol) = ("음악 앱을 읽을 권한이 필요합니다", "lock.fill")
-			detail = "1. 아래 버튼으로 시스템 설정을 엽니다.\n2. 자동화에서 MatchaMusic의 ‘음악’을 켭니다.\n3. 켜면 이 화면이 저절로 바뀝니다."
+			(name, symbol) = (String(localized: "음악 앱을 읽을 권한이 필요합니다"), "lock.fill")
+			detail = String(localized: "1. 아래 버튼으로 시스템 설정을 엽니다.\n2. 자동화에서 MatchaMusic의 ‘음악’을 켭니다.\n3. 켜면 이 화면이 저절로 바뀝니다.")
 		default:
 			if let track = playback?.track {
-				(name, detail) = (track.title.isEmpty ? "제목 없는 곡" : track.title, track.artist)
+				(name, detail) = (track.title.isEmpty ? String(localized: "제목 없는 곡") : track.title, track.artist)
 			} else {
 				symbol = "music.note"
 				(name, detail) =
 					playback == nil
-					? ("음악 앱을 확인하고 있습니다", "")
-					: ("재생 중인 곡이 없습니다", "음악 앱에서 노래를 틀면 무대가 열립니다.")
+					? (String(localized: "음악 앱을 확인하고 있습니다"), "")
+					: (String(localized: "재생 중인 곡이 없습니다"), String(localized: "음악 앱에서 노래를 틀면 무대가 열립니다."))
 			}
 		}
 		let isMessage = screen == .closed || screen == .denied
@@ -254,6 +255,7 @@ import MatchaCore
 		let round = CGSize(width: layout.button, height: layout.button)
 		let playSize = CGSize(width: layout.playButton, height: layout.playButton)
 		let isStopped = playback == .stopped
+		let action = screen == .denied ? String(localized: "시스템 설정 열기") : String(localized: "음악 앱 열기")
 		let pill = screen == .start && !isPlaying
 
 		// the clock stays without music, and then has nothing to control
@@ -270,7 +272,9 @@ import MatchaCore
 			for (control, frame) in zip(row, layout.row(row.map { _ in round }, at: middle)) { frames[control] = frame }
 		}
 		if let middle = layout.action {
-			let size = CGSize(width: layout.playButton * 3.4, height: layout.playButton * 0.9)
+			let height = layout.playButton * 0.9
+			// some languages need more than the usual pill
+			let size = CGSize(width: max(layout.playButton * 3.4, StageButton.width(for: action, height: height)), height: height)
 			frames[.action] = layout.row([size], at: middle)[0]
 		}
 		if screen == .start, playback?.track != nil { frames[.cover] = layout.cover }
@@ -279,7 +283,7 @@ import MatchaCore
 		buttons[.back]?.show("gobackward.15", name: "15초 뒤로")
 		buttons[.previous]?.show("backward.fill", name: "이전 곡")
 		buttons[.play]?.show(
-			isPlaying ? "pause.fill" : "play.fill", name: isPlaying ? "일시정지" : "재생", text: pill ? "재생" : "")
+			isPlaying ? "pause.fill" : "play.fill", name: isPlaying ? "일시정지" : "재생", text: pill ? String(localized: "재생") : "")
 		buttons[.next]?.show("forward.fill", name: "다음 곡")
 		buttons[.forward]?.show("goforward.15", name: "15초 앞으로")
 		buttons[.playlists]?.show("music.note.list", name: "플레이리스트")
@@ -291,8 +295,7 @@ import MatchaCore
 			isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
 			name: isFull ? "전체 화면 끝내기" : "전체 화면")
 		buttons[.action]?.show(
-			"", name: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기", text: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기",
-			fill: NSColor(cgColor: matcha.cgColor))
+			"", name: screen == .denied ? "시스템 설정 열기" : "음악 앱 열기", text: action, fill: NSColor(cgColor: matcha.cgColor))
 		buttons[.cover]?.radius = layout.coverRadius
 		buttons[.cover]?.show("", name: "무대로 돌아가기")
 
@@ -418,11 +421,18 @@ import MatchaCore
 		guard let key = onDevice ? looks.output?.id : track?.key else { return }
 		var moved = 0
 		looks.change { moved = $0.nudge(onDevice ? \.outputOffsets : \.songOffsets, key, by: tenths) }
-		let what = onDevice ? "모든 곡 가사" : "가사"
-		say(
-			moved == 0
-				? "\(what) 시간 원래대로"
-				: "\(what) \(String(format: "%.1f", Double(abs(moved)) / 10))초 \(moved > 0 ? "빠르게" : "늦게")")
+		let seconds = Double(abs(moved)) / 10
+		// whole sentences, which another language can order as it likes
+		let text: LocalizedStringResource =
+			switch (moved.signum(), onDevice) {
+			case (1, false): "가사 \(seconds, specifier: "%.1f")초 빠르게"
+			case (1, true): "모든 곡 가사 \(seconds, specifier: "%.1f")초 빠르게"
+			case (-1, false): "가사 \(seconds, specifier: "%.1f")초 늦게"
+			case (-1, true): "모든 곡 가사 \(seconds, specifier: "%.1f")초 늦게"
+			case (_, false): "가사 시간 원래대로"
+			case (_, true): "모든 곡 가사 시간 원래대로"
+			}
+		say(String(localized: text))
 	}
 
 	/// A short note over the foot of the stage, gone after a moment.
@@ -469,15 +479,17 @@ import MatchaCore
 
 	/// nil is a list that could not be read.
 	func playlistMenu(_ lists: [Playlist]?) -> NSMenu {
-		let menu = NSMenu(title: "플레이리스트")
+		let menu = NSMenu(title: String(localized: "플레이리스트"))
 		for list in lists ?? [] {
 			let item = menu.addItem(withTitle: list.name, action: #selector(picked), keyEquivalent: "")
 			item.target = self
 			item.representedObject = list.id
-			item.badge = NSMenuItemBadge(string: "\(list.count)곡")
+			item.badge = NSMenuItemBadge(string: String(localized: "\(list.count)곡"))
 		}
 		if menu.items.isEmpty {
-			menu.addItem(withTitle: lists == nil ? "플레이리스트를 불러오지 못했습니다" : "플레이리스트가 없습니다", action: nil, keyEquivalent: "")
+			menu.addItem(
+				withTitle: lists == nil ? String(localized: "플레이리스트를 불러오지 못했습니다") : String(localized: "플레이리스트가 없습니다"),
+				action: nil, keyEquivalent: "")
 		}
 		return menu
 	}

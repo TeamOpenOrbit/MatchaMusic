@@ -250,7 +250,7 @@ class StageWindow: NSWindow {
 	/// to sleep by hand it may sleep too.
 	static func holdDisplay() -> any NSObjectProtocol {
 		ProcessInfo.processInfo.beginActivity(
-			options: .idleDisplaySleepDisabled, reason: "무대나 시계를 보여 주는 중")
+			options: .idleDisplaySleepDisabled, reason: String(localized: "무대나 시계를 보여 주는 중"))
 	}
 
 	private func keepAwake(closing: Bool = false) {

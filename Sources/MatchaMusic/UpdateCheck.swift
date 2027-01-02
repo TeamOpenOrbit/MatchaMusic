@@ -17,8 +17,10 @@ import MatchaCore
 	private var answered: Bool?
 	/// For the settings panel.
 	var note: String? {
-		if let newer { return "새 버전 \(newer)이 있습니다. 메뉴 막대에서 받습니다." }
-		return answered.map { $0 ? "새 버전이 없습니다." : "확인하지 못했습니다. 잠시 뒤 다시 해 보세요." }
+		if let newer { return String(localized: "새 버전 \(newer)이 있습니다. 메뉴 막대에서 받습니다.") }
+		return answered.map {
+			$0 ? String(localized: "새 버전이 없습니다.") : String(localized: "확인하지 못했습니다. 잠시 뒤 다시 해 보세요.")
+		}
 	}
 
 	@ObservationIgnored private let current: String
