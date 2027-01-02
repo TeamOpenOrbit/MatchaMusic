@@ -60,7 +60,9 @@ import Testing
 	components.hourCycle = .zeroToTwentyThree
 	#expect(clockTime(evening, locale: Locale(components: components), timeZone: seoul) == "21:41")
 	#expect(clockTime(evening, locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC")!) == "12:41")
-	#expect(clockDay(evening, timeZone: seoul) == "12월 31일 목요일")
+	func day(_ language: String) -> String { clockDay(evening, locale: Locale(identifier: language), timeZone: seoul) }
+	#expect(day("ko") == "12월 31일 목요일")
+	#expect(day("en") == "Thursday, December 31")
 }
 
 @Test func dustComesOnlyInLongBreaks() {
