@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Checks Resources/*.lproj against the texts the code asks for, and writes the Korean table.
 
-	scripts/strings.py <stringsdata folder> <the app's Resources folder>
+	scripts/strings.py <build folder> <the app's Resources folder>
 
 The keys are the Korean texts in the code, so nobody keeps a Korean table by hand. The app still needs
 one: without it a Korean Mac is given the English.
 """
 import json, pathlib, plistlib, re, subprocess, sys
 
-data, app = map(pathlib.Path, sys.argv[1:])
+build, app = map(pathlib.Path, sys.argv[1:])
 resources = pathlib.Path(__file__).resolve().parent.parent / "Resources"
 # %@, %lld, %1$@, %+.1f; and %%, which is a % and no placeholder
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?[-+#0]*\d*(?:\.\d+)?((?:hh|h|ll|l|q|z)?[@diouxXfFeEgGaAcsSp])|%%")
@@ -43,16 +43,22 @@ assert not fits("%@", "%@ 100%", False), "a lone % in a formatted text"
 assert fits("%lld", "one song", True) and not fits("%lld", "one song", False), "a plural form without the number"
 
 
-used = set()
-for file in data.glob("*.stringsdata"):
-	found = json.loads(file.read_text())
-	# left over from a file that has since gone
-	if not pathlib.Path(found["source"]).exists():
-		file.unlink()
+# one list for each source file, and the newest one: there is one per architecture, and another Xcode
+# may have left its own behind
+lists = {}
+for file in sorted(build.rglob("*.stringsdata"), key=lambda file: file.stat().st_mtime):
+	try:
+		found = json.loads(file.read_bytes())
+		source = pathlib.Path(found["source"]).resolve()
+	# Xcode keeps other things under the same extension
+	except (ValueError, KeyError, TypeError):
 		continue
-	used |= {entry["key"] for entry in found["tables"].get("Localizable", [])}
+	# a file that has gone, or one that is not the app's
+	if source.is_relative_to(resources.parent / "Sources") and source.exists():
+		lists[source] = found
+used = {entry["key"] for found in lists.values() for entry in found.get("tables", {}).get("Localizable", [])}
 if not used:
-	sys.exit(f"no texts found in {data}: delete .build and build again")
+	sys.exit(f"no texts found in {build}: delete it and build again")
 
 errors = []
 needed = read(resources / "en.lproj/InfoPlist.strings")
