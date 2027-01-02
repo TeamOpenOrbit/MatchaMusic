@@ -99,6 +99,7 @@ private let track = DemoPlayer.songs[0].track
 	var now = Date(timeIntervalSince1970: 1_798_720_860)
 	clock.now = { now }
 	clock.locale = Locale(identifier: "en_GB")
+	clock.language = Locale(identifier: "ko")
 	clock.timeZone = TimeZone(identifier: "Asia/Seoul")!
 	clock.isRunning = true
 	#expect(clock.time == "21:41" && clock.progress == 1, "it appears as it is")

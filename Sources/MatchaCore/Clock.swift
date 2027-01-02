@@ -18,7 +18,7 @@ public func clockTime(_ date: Date, locale: Locale, timeZone: TimeZone) -> Strin
 	}
 }
 
-/// The day, in Korean like the rest of the app.
-public func clockDay(_ date: Date, timeZone: TimeZone) -> String {
-	date.formatted(Date.FormatStyle(locale: Locale(identifier: "ko_KR"), timeZone: timeZone).month().day().weekday(.wide))
+/// The day, in the language of `locale`.
+public func clockDay(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
+	date.formatted(Date.FormatStyle(locale: locale, timeZone: timeZone).month(.wide).day().weekday(.wide))
 }

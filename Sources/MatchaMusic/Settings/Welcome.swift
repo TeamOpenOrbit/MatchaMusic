@@ -112,7 +112,7 @@ enum WelcomeScreen: Equatable {
 			let made = NSWindow(
 				contentRect: NSRect(origin: .zero, size: WelcomeView.size), styleMask: [.titled, .closable], backing: .buffered,
 				defer: false)
-			made.title = "MatchaMusic 시작하기"
+			made.title = String(localized: "MatchaMusic 시작하기")
 			made.titlebarAppearsTransparent = true
 			made.titleVisibility = .hidden
 			made.appearance = NSAppearance(named: .darkAqua)
@@ -157,53 +157,83 @@ struct WelcomeView: View {
 	}
 
 	private var page: Page {
-		let next: Action = ("다음", model.next)
+		let next: Action = (String(localized: "다음"), model.next)
 		switch model.screen {
 		case .move:
 			return Page(
-				symbol: "folder", title: "응용 프로그램 폴더로 옮겨 주세요",
-				text: "지금은 디스크 이미지나 다운로드 폴더에서 실행 중입니다.\n디스크 이미지를 추출하면 앱도 사라지고,\n다운로드 폴더에 두면 업데이트할 때 헷갈립니다.",
-				steps: ["아래 버튼으로 앱을 끕니다.", "MatchaMusic을 응용 프로그램 폴더로 끌어다 놓습니다.", "응용 프로그램 폴더에서 다시 엽니다."],
-				main: ("MatchaMusic 종료", { NSApp.terminate(nil) }), other: ("여기서 계속하기", model.stayHere))
+				symbol: "folder", title: String(localized: "응용 프로그램 폴더로 옮겨 주세요"),
+				text: String(localized: "지금은 디스크 이미지나 다운로드 폴더에서 실행 중입니다.\n디스크 이미지를 추출하면 앱도 사라지고,\n다운로드 폴더에 두면 업데이트할 때 헷갈립니다."),
+				steps: [
+					String(localized: "아래 버튼으로 앱을 끕니다."), String(localized: "MatchaMusic을 응용 프로그램 폴더로 끌어다 놓습니다."),
+					String(localized: "응용 프로그램 폴더에서 다시 엽니다."),
+				],
+				main: (String(localized: "MatchaMusic 종료"), { NSApp.terminate(nil) }), other: (String(localized: "여기서 계속하기"), model.stayHere))
 		case .hello:
-			let light =
+			let text =
 				isLightOn
-				? "지금 화면 가장자리에 켜진 빛이 그 빛입니다."
-				: "지금은 테두리 빛이 꺼져 있습니다. 메뉴 막대에서 켭니다."
-			return Page(
-				title: "MatchaMusic에 오신 것을 환영합니다",
-				text: "Apple Music을 틀면 화면 테두리에 앨범 색 빛이 돌고,\n가사가 노래에 맞춰 움직입니다.\n\n" + light, main: next)
+				? String(localized: """
+					Apple Music을 틀면 화면 테두리에 앨범 색 빛이 돌고,
+					가사가 노래에 맞춰 움직입니다.
+
+					지금 화면 가장자리에 켜진 빛이 그 빛입니다.
+					""")
+				: String(localized: """
+					Apple Music을 틀면 화면 테두리에 앨범 색 빛이 돌고,
+					가사가 노래에 맞춰 움직입니다.
+
+					지금은 테두리 빛이 꺼져 있습니다. 메뉴 막대에서 켭니다.
+					""")
+			return Page(title: String(localized: "MatchaMusic에 오신 것을 환영합니다"), text: text, main: next)
 		case .ask:
 			return Page(
-				symbol: "music.note", title: "음악 앱을 연결합니다",
-				text: "버튼을 누르면 macOS가 MatchaMusic이 ‘음악’ 앱을\n제어해도 되는지 묻습니다. ‘허용’을 눌러 주세요.\n\n"
-					+ "지금 곡의 이름, 재생 위치, 앨범 아트를 읽고,\n재생 버튼이나 플레이리스트를 누를 때만 음악을 조작합니다.\n소리 권한은 설정에서 켤 때만 따로 묻습니다.",
-				main: ("음악 앱 연결", model.connect))
+				symbol: "music.note", title: String(localized: "음악 앱을 연결합니다"),
+				text: String(localized: """
+					버튼을 누르면 macOS가 MatchaMusic이 ‘음악’ 앱을
+					제어해도 되는지 묻습니다. ‘허용’을 눌러 주세요.
+
+					지금 곡의 이름, 재생 위치, 앨범 아트를 읽고,
+					재생 버튼이나 플레이리스트를 누를 때만 음악을 조작합니다.
+					소리 권한은 설정에서 켤 때만 따로 묻습니다.
+					"""),
+				main: (String(localized: "음악 앱 연결"), model.connect))
 		case .waiting:
 			return Page(
-				symbol: "hourglass", title: "‘허용’을 눌러 주세요",
-				text: "macOS가 띄운 창에서 ‘허용’을 누르면\n이 화면이 저절로 넘어갑니다.", other: next)
+				symbol: "hourglass", title: String(localized: "‘허용’을 눌러 주세요"),
+				text: String(localized: "macOS가 띄운 창에서 ‘허용’을 누르면\n이 화면이 저절로 넘어갑니다."), other: next)
 		case .musicClosed:
 			return Page(
-				symbol: "music.note", title: "음악 앱이 꺼져 있습니다",
-				text: "음악 앱을 열어야 연결할 수 있습니다.\n처음이면 macOS가 권한을 묻습니다. ‘허용’을 눌러 주세요.",
-				main: ("음악 앱 열기", openMusic), other: ("나중에", model.next))
+				symbol: "music.note", title: String(localized: "음악 앱이 꺼져 있습니다"),
+				text: String(localized: "음악 앱을 열어야 연결할 수 있습니다.\n처음이면 macOS가 권한을 묻습니다. ‘허용’을 눌러 주세요."),
+				main: (String(localized: "음악 앱 열기"), openMusic), other: (String(localized: "나중에"), model.next))
 		case .refused:
 			return Page(
-				symbol: "lock.fill", title: "음악 앱 권한이 꺼져 있습니다",
-				text: "권한이 없으면 곡과 가사를 보여 줄 수 없습니다.",
-				steps: ["아래 버튼으로 시스템 설정을 엽니다.", "자동화에서 MatchaMusic의 ‘음악’을 켭니다.", "켜면 이 화면이 저절로 바뀝니다."],
-				main: ("시스템 설정 열기", MusicApp.openAutomationSettings), other: ("나중에", model.next))
+				symbol: "lock.fill", title: String(localized: "음악 앱 권한이 꺼져 있습니다"),
+				text: String(localized: "권한이 없으면 곡과 가사를 보여 줄 수 없습니다."),
+				steps: [
+					String(localized: "아래 버튼으로 시스템 설정을 엽니다."), String(localized: "자동화에서 MatchaMusic의 ‘음악’을 켭니다."),
+					String(localized: "켜면 이 화면이 저절로 바뀝니다."),
+				],
+				main: (String(localized: "시스템 설정 열기"), MusicApp.openAutomationSettings), other: (String(localized: "나중에"), model.next))
 		case .connected(let track):
-			let song = track.map { "지금 곡\n\($0.title.isEmpty ? "제목 없는 곡" : $0.title)\n\($0.artist)" }
+			let song = track.map {
+				let title = $0.title.isEmpty ? String(localized: "제목 없는 곡") : $0.title
+				return String(localized: "지금 곡\n\(title)\n\($0.artist)")
+			}
 			return Page(
-				symbol: "checkmark.circle.fill", title: "연결했습니다", text: song ?? "음악 앱에서 노래를 틀면 바로 보입니다.", main: next)
+				symbol: "checkmark.circle.fill", title: String(localized: "연결했습니다"),
+				text: song ?? String(localized: "음악 앱에서 노래를 틀면 바로 보입니다."), main: next)
 		case .done:
 			return Page(
-				title: "준비가 끝났습니다",
-				text: "노래를 틀면 무대가 저절로 열립니다.\n\n메뉴 막대의 음표 아이콘에서 무대를 다시 열고,\n"
-					+ "빛을 끄고, 이 안내를 다시 볼 수 있습니다.\n\nSpace 재생·일시정지   F 전체 화면   Esc 무대에서 나가기",
-				main: ("시작하기", finish))
+				title: String(localized: "준비가 끝났습니다"),
+				text: String(localized: """
+					노래를 틀면 무대가 저절로 열립니다.
+
+					메뉴 막대의 음표 아이콘에서 무대를 다시 열고,
+					빛을 끄고, 이 안내를 다시 볼 수 있습니다.
+
+					Space 재생·일시정지   F 전체 화면   Esc 무대에서 나가기
+					"""),
+				main: (String(localized: "시작하기"), finish))
 		}
 	}
 
@@ -225,7 +255,7 @@ struct WelcomeView: View {
 			Text(page.text).lineLimit(7).multilineTextAlignment(.center).lineSpacing(3).foregroundStyle(.secondary).padding(.top, 10)
 			if !page.steps.isEmpty {
 				VStack(alignment: .leading, spacing: 6) {
-					ForEach(Array(page.steps.enumerated()), id: \.offset) { index, step in Text("\(index + 1). \(step)") }
+					ForEach(Array(page.steps.enumerated()), id: \.offset) { index, step in Text(verbatim: "\(index + 1). \(step)") }
 				}
 				.padding(.top, 16)
 			}

@@ -10,7 +10,7 @@ final class WordsWindow: NSWindow {
 		super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
 		isReleasedWhenClosed = false
 		backgroundColor = .black
-		title = "MatchaMusic 가사"
+		title = String(localized: "MatchaMusic 가사")
 		contentView = WordsView(model: model, looks: looks)
 	}
 

@@ -56,6 +56,6 @@ struct OutputDevice: Equatable, Sendable {
 			return value?.takeRetainedValue() as String?
 		}
 		guard let id = text(kAudioDevicePropertyDeviceUID) else { return nil }
-		return OutputDevice(id: id, name: text(kAudioObjectPropertyName) ?? "출력 장치")
+		return OutputDevice(id: id, name: text(kAudioObjectPropertyName) ?? String(localized: "출력 장치"))
 	}
 }

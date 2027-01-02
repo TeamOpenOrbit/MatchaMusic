@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>ko</string>
+	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>MatchaMusic</string>
 	<key>CFBundleIconFile</key>
@@ -27,8 +27,8 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>음악 앱에서 재생 중인 곡과 위치를 읽고, 재생 버튼을 누르면 음악 앱을 조작합니다.</string>
+	<string>MatchaMusic reads the current song and position from Music, and controls Music when you press a playback button.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>테두리 빛을 박자에 맞추려고 음악 앱의 소리를 듣습니다. 소리는 저장하거나 보내지 않습니다.</string>
+	<string>MatchaMusic listens to Music so the edge light can follow the beat. The sound is never saved or sent.</string>
 </dict>
 </plist>

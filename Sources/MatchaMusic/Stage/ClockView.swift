@@ -10,6 +10,8 @@ final class ClockView: NSView {
 	var reduceMotion = false
 	var now: () -> Date = { .now }
 	var locale = Locale.autoupdatingCurrent
+	/// The day is in the app's own language, which the region of the Mac may not be.
+	var language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
 	var timeZone = TimeZone.autoupdatingCurrent
 	private(set) var time = ""
 	private(set) var day = ""
@@ -64,7 +66,7 @@ final class ClockView: NSView {
 	private func read(animated: Bool) {
 		let date = now()
 		let next = clockTime(date, locale: locale, timeZone: timeZone)
-		let today = clockDay(date, timeZone: timeZone)
+		let today = clockDay(date, locale: language, timeZone: timeZone)
 		if next != time || today != day {
 			let changes = animated && next != time && !time.isEmpty
 			(old, time, day) = (time, next, today)
